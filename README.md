@@ -31,7 +31,7 @@
 - [Status](#-status)
 - [Version History](#-version-history)
 
-**Current version: v1.13.0**
+**Current version: v1.13.1**
 
 ---
 
@@ -997,8 +997,9 @@ Every commit gets a version, and each version is tagged in git (`git checkout v1
 
 | Version | Date | Commit | What changed |
 |---|---|---|---|
-| **v1.13.0** | 2026-12-24 | *next* | **Sebas's glove**: *"click Save"* finds it on the screen (Gemini), points a pen-and-ink glove at it and clicks only after your yes (voice, or the card's buttons); *"where is ..."* points without clicking; *"scroll down"*. **Wider keyboard**: formatting, tabs, window snapping, media keys; still nothing that closes, locks, deletes or opens a system menu. Fix: bringing a window to the front no longer taps Alt |
-| **v1.12.0** | 2026-12-24 | `7353396` | **Ink & Paper**: the whole interface redrawn as a sketchbook, and an animated pen-and-ink portrait of Sebas |
+| v1.13.1 | 2026-12-24 | *next* | Commit hashes for v1.12.0 and v1.13.0; tags v1.11.0 to v1.13.0 added |
+| **v1.13.0** | 2026-12-24 | `2d1fab9` | **Sebas's glove**: *"click Save"* finds it on the screen (Gemini), points a pen-and-ink glove at it and clicks only after your yes (voice, or the card's buttons); *"where is ..."* points without clicking; *"scroll down"*. **Wider keyboard**: formatting, tabs, window snapping, media keys; still nothing that closes, locks, deletes or opens a system menu. Fix: bringing a window to the front no longer taps Alt |
+| **v1.12.0** | 2026-12-24 | `86b61ad` | **Ink & Paper**: the whole interface redrawn as a sketchbook, and an animated pen-and-ink portrait of Sebas |
 | v1.11.2 | 2026-11-22 | `c2617a8` | **VERSIONS.md**: every version with what it added in a few bullets |
 | v1.11.1 | 2026-11-22 | `c51f820` | Documentation brought up to date: architecture diagram, RAM figures, the 213 tests, live test results (calls clean mode, languages), folder layout, `run.bat` notes |
 | **v1.11.0** | 2026-11-22 | `f3315e5` | **English, Hindi and Gujarati**: language detected per sentence (tiny, then small for Hindi/Gujarati, loaded only when needed and released after 10 idle minutes), replies in your language, Sebas says when he switches; Hindi voice (Kokoro `hm_omega`) and a native Gujarati voice (MMS); Hindi/Gujarati yes and no. **Listening fixes**: 1.2 s pause allowed, 25 s requests, misheard "rise" understood, contacts/projects in the vocabulary, timing in the log |

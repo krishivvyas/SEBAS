@@ -183,10 +183,11 @@ These are recognised on the laptop and answered instantly, with no Gemini reques
 
 ## Which version added what
 
-Current version: **v1.13.0**. A short list of every version is in [VERSIONS.md](VERSIONS.md); the full history, with commits, is in the [README](README.md#️-version-history).
+Current version: **v1.13.1**. A short list of every version is in [VERSIONS.md](VERSIONS.md); the full history, with commits, is in the [README](README.md#️-version-history).
 
 | Version | Features added |
 |---|---|
+| v1.13.1 | Commit hashes and version tags brought up to date |
 | v1.13.0 | Sebas's glove: click by description after a yes, point at things, scroll; wider keyboard (formatting, snapping, media keys) |
 | v1.12.0 | Ink & Paper interface and the pen-and-ink portrait |
 | v1.11.2 | VERSIONS.md |

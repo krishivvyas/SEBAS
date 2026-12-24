@@ -2,18 +2,21 @@
 
 Every version of Sebas, newest first. **v1.N.0** adds features; **v1.N.x** is documentation, fixes and small changes. Full details are in the [README](README.md#️-version-history) and [FEATURES.md](FEATURES.md).
 
-**Current version: v1.13.0**
+**Current version: v1.13.1**
 
 ---
 
-### v1.13.0 · 2026-12-24
+### v1.13.1 · 2026-12-24
+- Commit hashes for v1.12.0 and v1.13.0; git tags v1.11.0 to v1.13.0 added.
+
+### v1.13.0 · 2026-12-24 · `2d1fab9`
 - **Sebas's glove**: *"click Save"* finds it on the screen with Gemini, points a pen-and-ink white glove at it, and clicks only after your yes (by voice, or the *Yes, please* / *Not now* card in his window). Double and right clicks too.
 - *"Where is ...?"* points the glove without clicking; *"scroll down"* scrolls the window in use and puts the mouse back.
 - Never clicks his own window, and no clicking from Discord.
 - **Wider keyboard**: formatting (bold, italic, underline, link), word-by-word editing, tabs, window snapping, Win+E/V/period, media keys. Still never Alt+F4, Win+L, Win+R, Win+X, Delete, Shift+Delete, Ctrl+Shift+Esc.
 - Fix: bringing a window to the front no longer taps Alt, which could open the menu of the program in front.
 
-### v1.12.0 · 2026-12-24 · `7353396`
+### v1.12.0 · 2026-12-24 · `86b61ad`
 - **Ink & Paper**: the whole interface redrawn as a sketchbook (paper, ink, hatched shadows, hand lettering).
 - An animated pen-and-ink portrait of Sebas, with his moustache, glasses, nods, bows and blinks.
 
