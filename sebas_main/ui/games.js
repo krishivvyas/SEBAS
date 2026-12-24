@@ -153,14 +153,14 @@ const Games = (() => {
         if (s.vx > 0 && hit(s.me, W - 24)) { s.vx = -Math.min(s.vx * 1.06, 11); s.vy += (s.by - s.me) * 0.08; Sound.tick(); }
         if (s.bx < 0) point(false); else if (s.bx > W) point(true);
       }
-      g.fillStyle = "#070b16"; g.fillRect(0, 0, W, H);
-      g.strokeStyle = "rgba(201,164,92,.35)"; g.setLineDash([6, 10]); g.beginPath(); g.moveTo(W / 2, 0); g.lineTo(W / 2, H); g.stroke(); g.setLineDash([]);
-      g.fillStyle = "#5fe3d6"; g.fillRect(14, s.you - PAD / 2, PW, PAD);
-      g.fillStyle = "#f1d892"; g.fillRect(W - 24, s.me - PAD / 2, PW, PAD);
-      g.beginPath(); g.arc(s.bx, s.by, 6, 0, 6.283); g.fillStyle = "#efe6d2"; g.fill();
+      g.fillStyle = "#f6eedd"; g.fillRect(0, 0, W, H);
+      g.strokeStyle = "rgba(35,28,23,.4)"; g.setLineDash([6, 10]); g.beginPath(); g.moveTo(W / 2, 0); g.lineTo(W / 2, H); g.stroke(); g.setLineDash([]);
+      g.fillStyle = "#2b3550"; g.fillRect(14, s.you - PAD / 2, PW, PAD);
+      g.fillStyle = "#9c3a35"; g.fillRect(W - 24, s.me - PAD / 2, PW, PAD);
+      g.beginPath(); g.arc(s.bx, s.by, 6, 0, 6.283); g.fillStyle = "#231c17"; g.fill();
       g.font = "600 34px Cinzel, serif"; g.textAlign = "center";
-      g.fillStyle = "#5fe3d6"; g.fillText(s.ys, W / 2 - 60, 46); g.fillStyle = "#f1d892"; g.fillText(s.ms, W / 2 + 60, 46);
-      g.font = "11px Mono, monospace"; g.fillStyle = "rgba(239,230,210,.5)"; g.fillText("YOU", W / 2 - 60, 64); g.fillText("SEBAS", W / 2 + 60, 64);
+      g.fillStyle = "#2b3550"; g.fillText(s.ys, W / 2 - 60, 46); g.fillStyle = "#9c3a35"; g.fillText(s.ms, W / 2 + 60, 46);
+      g.font = "11px Mono, monospace"; g.fillStyle = "rgba(35,28,23,.55)"; g.fillText("YOU", W / 2 - 60, 64); g.fillText("SEBAS", W / 2 + 60, 64);
       if (s.run) raf = requestAnimationFrame(loop);
     }
     serve(1); say("pong_start", true); loop();
@@ -440,11 +440,11 @@ const Games = (() => {
       draw(); timer = setTimeout(loop, step);
     }
     function draw() {
-      g.fillStyle = "#070b16"; g.fillRect(0, 0, N * S, N * S);
-      g.strokeStyle = "rgba(201,164,92,.07)";
+      g.fillStyle = "#f6eedd"; g.fillRect(0, 0, N * S, N * S);
+      g.strokeStyle = "rgba(35,28,23,.08)";
       for (let i = 1; i < N; i++) { g.beginPath(); g.moveTo(i * S, 0); g.lineTo(i * S, N * S); g.moveTo(0, i * S); g.lineTo(N * S, i * S); g.stroke(); }
-      g.fillStyle = "#f1d892"; g.beginPath(); g.arc(food[0] * S + S / 2, food[1] * S + S / 2, S / 3, 0, 6.283); g.fill();
-      body.forEach(([x, y], i) => { g.fillStyle = i ? `rgba(95,227,214,${Math.max(0.35, 1 - i / body.length)})` : alive ? "#bff7f0" : "#e0705a"; g.fillRect(x * S + 2, y * S + 2, S - 4, S - 4); });
+      g.fillStyle = "#b5862c"; g.beginPath(); g.arc(food[0] * S + S / 2, food[1] * S + S / 2, S / 3, 0, 6.283); g.fill();
+      body.forEach(([x, y], i) => { g.fillStyle = i ? `rgba(43,53,80,${Math.max(0.35, 1 - i / body.length)})` : alive ? "#231c17" : "#9c3a35"; g.fillRect(x * S + 2, y * S + 2, S - 4, S - 4); });
     }
     const KEYS = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0], w: [0, -1], s: [0, 1], a: [-1, 0], d: [1, 0] };
     const onKey = (e) => {

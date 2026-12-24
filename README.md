@@ -20,7 +20,7 @@
 
 ### Contents
 
-- [The Interface](#️-the-interface-brass--hologram)
+- [The Interface](#️-the-interface-ink--paper)
 - [System Architecture](#️-system-architecture)
 - [Key Features](#-key-features)
 - [Repository Structure](#-repository-structure)
@@ -35,19 +35,19 @@
 
 ---
 
-## 🖥️ The Interface: "Brass & Hologram"
+## 🖥️ The Interface: "Ink & Paper"
 
-An Edwardian butler's study inside a holographic HUD: brass and ink-navy with holographic cyan for live data, Art Deco frames, and clockwork rings that double as HUD reticles.
+A butler's sketchbook: aged cream paper with grain, hand-inked borders that wobble slightly, cross-hatched shadows, handwritten headings (Windows' *Ink Free* font) and serif body text, with gold, red and blue ink as the only colours.
 
-**Sebas himself** is a cel-shaded butler in white gloves inside the clockwork rings, built from separately animated parts in a snappy, hand-drawn style (poses switch; nothing slides):
+**Sebas himself** is a pen-and-ink portrait drawn as SVG when the window opens (`ui/butler.js`). It has a doubled contour, layered cross-hatching, hundreds of individual strokes in the silver hair, brows and waxed handlebar moustache, and a light watercolour wash on the skin, gold glasses, tea and pocket square. The lines "boil" a few times a second, like hand-drawn animation:
 
 | State | What he does |
 |---|---|
-| At rest | Breathes, glances about, blinks (sometimes twice), arches one brow now and then; the napkin and watch chain sway, the cravat pin sparkles |
-| Summoned | Bows, hand on heart, eyes closed: *"At your service."* |
-| Listening | Tilts his head, raises his brows; the cyan halo follows your voice |
-| Considering | Pushes his glasses up with one finger, glances upward, glasses glint; the clockwork spins faster |
-| Speaking | Nods as he begins, gestures with an open palm now and then; mouth shapes follow his voice; a brief smile when he finishes |
+| At rest | Breathes, glances about, blinks (sometimes twice), arches one brow now and then; the tea steams and light glints across his glasses |
+| Summoned | A polite bow, eyes closed: *"At your service."* |
+| Listening | Leans in with his brows up; sound marks by his ear; the inked halo follows your voice |
+| Considering | Eyes up, one brow arched, ink dots float up |
+| Speaking | Nods as he talks; mouth shapes under the moustache follow his voice; the moustache lifts into a smile when he finishes |
 | Sent to sleep | A farewell bow, then the crest and *"Rest well, sir."* |
 
 **Around him:**
@@ -55,10 +55,10 @@ An Edwardian butler's study inside a holographic HUD: brass and ink-navy with ho
 | Panel | What it shows |
 |---|---|
 | **The Ledger** (left) | The conversation, plus notices such as switching to the local model |
-| **The Household** (right) | Brass dial gauges for battery, CPU and memory; the Agenda (overdue in red); Accounts (spent today and this month); reminders; remembered facts; which mind is in use; a live microphone meter |
+| **The Household** (right) | Inked dial gauges for battery, CPU and memory; the Agenda (overdue in red); Accounts (spent today and this month); reminders; remembered facts; which mind is in use; a live microphone meter |
 | **The Service Bell** (bottom) | Type a request, click a quick action (briefing, workspace, deployments, GitHub, status), or ring the bell to talk without saying "Sebas". The 🎙 button beside the bell mutes the microphone (Sebas hears nothing, not even his name, until you click it again; typing still works) |
 | **Activity ticker** | Lines like *"Consulting the GitHub ledger…"* while tools run |
-| **Extras** | Boot sequence with the crest; synthesised UI sounds (♪ toggles them); ambient dust, scanlines and film grain (✦ toggles them) |
+| **Extras** | Boot sequence with the crest drawn in ink; synthesised UI sounds (♪ toggles them); seasonal ambience (snow, sakura, leaves, fireflies or dust) and paper grain (✦ toggles them) |
 
 Voice keeps working while the window is open. Open `sebas_main/ui/index.html` in a browser for a demo without starting Sebas (`?demo=speaking` freezes a state).
 

@@ -116,7 +116,7 @@ function startDust() {
         m.y += m.vy; m.x += m.vx + Math.sin(t / 1800 + m.p) * 0.35 * devicePixelRatio; m.a += m.spin;
         if (m.y > c.height + 12 || m.y < -14 * devicePixelRatio || m.x > c.width + 12) { motes[i] = makeMote(kind, c.width, c.height, false); continue; }
         if (kind === "winter") {
-          g.globalAlpha = 0.75; g.fillStyle = "#f4f8ff"; g.beginPath(); g.arc(m.x, m.y, m.r, 0, 6.283); g.fill();
+          g.globalAlpha = 0.7; g.fillStyle = "#9fb0c4"; // snow, inked pale blue so it shows on paper g.beginPath(); g.arc(m.x, m.y, m.r, 0, 6.283); g.fill();
         } else if (kind === "spring" || kind === "autumn") {
           g.save(); g.translate(m.x, m.y); g.rotate(m.a); g.globalAlpha = kind === "spring" ? 0.8 : 0.85; g.fillStyle = m.c;
           g.beginPath(); g.ellipse(0, 0, m.r, m.r * (kind === "spring" ? 0.62 : 0.45), 0, 0, 6.283); g.fill();
@@ -124,7 +124,7 @@ function startDust() {
           g.restore();
         } else {
           g.globalAlpha = 0.25 + 0.35 * Math.abs(Math.sin(t / 1400 + m.p));
-          g.fillStyle = m.gold ? "#e6c77f" : "#7ff0e4"; g.beginPath(); g.arc(m.x, m.y, m.r, 0, 6.283); g.fill();
+          g.fillStyle = m.gold ? "#b5862c" : "#5a4b3e"; g.beginPath(); g.arc(m.x, m.y, m.r, 0, 6.283); g.fill();
         }
       }
     }
@@ -136,6 +136,7 @@ function startDust() {
 function el(tag, attrs, parent) { const e = document.createElementNS(SVGNS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); parent && parent.appendChild(e); return e; }
 function buildRings() {
   const cx = 200, cy = 200, outer = $("#ring-outer"), gear = $("#ring-gear"), sun = $("#sunburst");
+  if (!outer || !gear || !sun) return; // the ink portrait draws its own frame
   for (let i = 0; i < 120; i++) { // minute ticks
     const a = (i / 120) * Math.PI * 2, long = i % 10 === 0, r1 = 182, r2 = long ? 168 : 177;
     el("line", { x1: cx + r1 * Math.cos(a), y1: cy + r1 * Math.sin(a), x2: cx + r2 * Math.cos(a), y2: cy + r2 * Math.sin(a),
@@ -191,7 +192,7 @@ const GAZES = [[0, 0], [0, 0], [-2, 0], [2, 0], [-1.5, 1], [1.5, -0.8], [0, -1]]
 function flag(name, on) { if (on) butler.el.setAttribute(name, ""); else butler.el.removeAttribute(name); }
 function pulse(name, ms) { flag(name, true); setTimeout(() => flag(name, false), ms); }
 function setPose(pose, ms) { butler.el.dataset.pose = pose; butler.poseUntil = ms ? performance.now() + ms : 0; }
-function look(dx, dy) { $("#irises").style.transform = `translate(${dx}px, ${dy}px)`; }
+function look(dx, dy) { document.querySelectorAll("#bust .pupils").forEach((p) => { p.style.transform = `translate(${dx}px, ${dy}px)`; }); }
 function gesture(name, ms = 1300) {
   if (!butler.el) return;
   butler.el.dataset.gesture = name; setPose("chest");
@@ -245,12 +246,12 @@ function startHalo() {
     const interval = live.state === "idle" && live.micShown < 0.05 ? 66 : 33;
     if (document.hidden || document.body.classList.contains("gaming") || now - lastHalo < interval) { requestAnimationFrame(frame); return; }
     lastHalo = now;
-    const w = c.width, h = c.height, cx = w / 2, cy = h / 2, R = w * 0.335;
+    const w = c.width, h = c.height, cx = w / 2, cy = h / 2, R = w * 0.325;
     g.clearRect(0, 0, w, h);
     live.amp += (currentAmp(now) - live.amp) * 0.35;
     live.micShown += (live.mic - live.micShown) * 0.25;
     const s = live.state, t = now / 1000;
-    const color = s === "listening" ? "95,227,214" : s === "speaking" ? "241,216,146" : "201,164,92";
+    const color = s === "listening" ? "156,58,53" : s === "speaking" ? "181,134,44" : "35,28,23"; // ink, red ink, gold
     for (let i = 0; i < bars; i++) {
       const a = (i / bars) * Math.PI * 2 - Math.PI / 2;
       let v;
@@ -258,12 +259,12 @@ function startHalo() {
       else if (s === "listening") v = Math.max(live.micShown, 0.08) * (0.5 + 0.5 * Math.abs(Math.sin(i * 1.7 + t * 6)));
       else if (s === "thinking") { const head = (t * 1.6) % 1, d = ((i / bars) - head + 1) % 1; v = Math.max(0, 1 - d * 4) * 0.55; }
       else v = 0.06 + 0.05 * Math.sin(t * 1.2 + i * 0.26) ** 2 + live.micShown * 0.5;
-      const len = (6 + v * 46) * devicePixelRatio;
-      g.strokeStyle = `rgba(${color},${0.25 + v * 0.75})`; g.lineWidth = 2 * devicePixelRatio; g.lineCap = "round";
+      const len = (4 + v * 40) * devicePixelRatio;
+      g.strokeStyle = `rgba(${color},${0.3 + v * 0.7})`; g.lineWidth = 1.4 * devicePixelRatio; g.lineCap = "round";
       g.beginPath(); g.moveTo(cx + R * Math.cos(a), cy + R * Math.sin(a)); g.lineTo(cx + (R + len) * Math.cos(a), cy + (R + len) * Math.sin(a)); g.stroke();
     }
     const glow = g.createRadialGradient(cx, cy, R * 0.2, cx, cy, R * 1.25); // aura
-    const ga = s === "speaking" ? 0.12 + live.amp * 0.18 : s === "listening" ? 0.1 + live.micShown * 0.2 : 0.07;
+    const ga = s === "speaking" ? 0.05 + live.amp * 0.08 : s === "listening" ? 0.04 + live.micShown * 0.08 : 0;
     glow.addColorStop(0, `rgba(${color},${ga})`); glow.addColorStop(1, "rgba(0,0,0,0)");
     g.fillStyle = glow; g.fillRect(0, 0, w, h);
     animateButler(now);
@@ -278,17 +279,17 @@ function buildDials() {
   [["battery", "Battery"], ["cpu", "Engine"], ["memory", "Memory"]].forEach(([key, label]) => {
     const wrap = document.createElement("div"); wrap.className = "dial";
     const svg = el("svg", { viewBox: "0 0 100 84" }, wrap);
-    el("circle", { cx: 50, cy: 52, r: 40, fill: "rgba(8,12,22,0.9)", stroke: "url(#dialRim)", "stroke-width": 2.4 }, svg);
+    el("circle", { cx: 50, cy: 52, r: 40, fill: "#f8f1e1", stroke: "#231c17", "stroke-width": 1.6, filter: "url(#inkRough)" }, svg);
     const defs = el("defs", {}, svg), rim = el("linearGradient", { id: "dialRim", x1: 0, y1: 0, x2: 0, y2: 1 }, defs);
     el("stop", { offset: 0, "stop-color": "#f6e2a4" }, rim); el("stop", { offset: 1, "stop-color": "#7a5a26" }, rim);
     for (let i = 0; i <= 20; i++) { // scale from -120deg to +120deg
       const a = ((-120 + i * 12) - 90) * Math.PI / 180, long = i % 5 === 0, r1 = 35, r2 = long ? 28 : 31;
       el("line", { x1: 50 + r1 * Math.cos(a), y1: 52 + r1 * Math.sin(a), x2: 50 + r2 * Math.cos(a), y2: 52 + r2 * Math.sin(a),
-        stroke: i >= 16 ? "#e0705a" : "#c9a45c", "stroke-width": long ? 1.6 : 0.8 }, svg);
+        stroke: i >= 16 ? "#9c3a35" : "#231c17", "stroke-width": long ? 1.4 : 0.7 }, svg);
     }
     const needle = el("g", { class: "needle" }, svg);
-    el("path", { d: "M50 52 L48.4 50 L50 20 L51.6 50 Z", fill: "#5fe3d6", filter: "url(#glowCyan)" }, needle);
-    el("circle", { cx: 50, cy: 52, r: 4, fill: "#c9a45c", stroke: "#f6e2a4", "stroke-width": 0.8 }, svg);
+    el("path", { d: "M50 52 L48.4 50 L50 20 L51.6 50 Z", fill: "#9c3a35" }, needle);
+    el("circle", { cx: 50, cy: 52, r: 4, fill: "#b5862c", stroke: "#231c17", "stroke-width": 0.8 }, svg);
     el("path", { class: "crack", d: "M50 14 L46 27 L53 34 L47 46 M53 34 L63 39 L68 47 M46 27 L36 24" }, svg); // for "power level"
     const lab = document.createElement("div"); lab.className = "label"; lab.textContent = label;
     const val = document.createElement("div"); val.className = "value"; val.textContent = "—";
