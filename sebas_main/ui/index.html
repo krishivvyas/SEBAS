@@ -106,6 +106,15 @@
       <div class="nudge-actions"><button id="nudge-water" class="game-btn">Drank a glass</button><button id="nudge-ok" class="game-btn">Very well</button></div>
     </div>
 
+    <!-- The glove's question before a click (custom_tools/mouse.py) -->
+    <div id="hand" role="alertdialog" aria-live="assertive">
+      <svg class="hand-glove" viewBox="0 0 60 60" aria-hidden="true"><g fill="#fbf6ea" stroke="#231c17" stroke-width="1.6" stroke-linejoin="round" filter="url(#inkRough)">
+        <path d="M10 8 L13 7 L16 9 L24 27 L28 24 L33 25 L37 28 L40 34 L38 43 L32 49 L18 52 L13 47 L8 38 L8 33 L12 32 L16 36 L10 12 Z"/>
+        <path d="M18 52 L32 49 L35 56 L20 59 Z"/></g></svg>
+      <div class="hand-body"><b>A word, sir</b><span id="hand-line"></span></div>
+      <div class="hand-actions"><button id="hand-yes" class="game-btn yes">Yes, please</button><button id="hand-no" class="game-btn">Not now</button></div>
+    </div>
+
     <!-- On a call: captions, Sebas speaking for you, a message passed on silently -->
     <div id="call" aria-live="polite" data-state="off">
       <div class="call-head"><span class="call-dot"></span><b id="call-title">Calls</b><span id="call-route">speaker</span><button id="call-close" class="call-x" title="Hide">×</button></div>

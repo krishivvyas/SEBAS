@@ -7,8 +7,10 @@ list of keyboard shortcuts. All through Windows' own APIs (no extra packages).
                  minimise everything.
 - close_apps     asks each window to close (the same as clicking its X, so a
                  program with unsaved work still asks to save). Needs a yes.
-- press_keys     only the combinations in SHORTCUTS. Nothing that closes, locks,
-                 signs out or opens a system menu (no Alt+F4, Win+L, Win+R, Win+X).
+- press_keys     only the combinations in SHORTCUTS: editing, formatting, tabs,
+                 window snapping, media keys. Nothing that closes, locks, signs out,
+                 deletes or opens a system menu (no Alt+F4, Win+L, Win+R, Win+X,
+                 Delete, Shift+Delete, Ctrl+Shift+Esc).
 """
 
 from __future__ import annotations
@@ -36,13 +38,16 @@ _VK = {
     "enter": 0x0D, "escape": 0x1B, "tab": 0x09, "space": 0x20, "backspace": 0x08,
     "up": 0x26, "down": 0x28, "left": 0x25, "right": 0x27,
     "pageup": 0x21, "pagedown": 0x22, "home": 0x24, "end": 0x23,
-    "printscreen": 0x2C, "plus": 0xBB, "minus": 0xBD,
+    "printscreen": 0x2C, "plus": 0xBB, "minus": 0xBD, "period": 0xBE,
+    "volumemute": 0xAD, "volumedown": 0xAE, "volumeup": 0xAF, "nexttrack": 0xB0, "prevtrack": 0xB1, "playpause": 0xB3,
     **{f"f{n}": 0x6F + n for n in range(1, 13)},
     **{chr(c): c - 32 for c in range(ord("a"), ord("z") + 1)},
     **{str(n): 0x30 + n for n in range(10)},
 }
 _ALIASES = {"control": "ctrl", "esc": "escape", "return": "enter", "windows": "win", "pgup": "pageup",
-            "pgdn": "pagedown", "prtsc": "printscreen", "spacebar": "space", "=": "plus", "-": "minus"}
+            "pgdn": "pagedown", "prtsc": "printscreen", "spacebar": "space", "=": "plus", "-": "minus",
+            ".": "period", "dot": "period", "mute": "volumemute", "previoustrack": "prevtrack", "pause": "playpause",
+            "play": "playpause", "next": "nexttrack", "previous": "prevtrack"}
 _MODIFIERS = ["ctrl", "win", "alt", "shift"]  # the order shortcuts are written in
 SHORTCUTS = {
     # editing
@@ -52,8 +57,16 @@ SHORTCUTS = {
     "alt+tab", "f5", "f11", "ctrl+plus", "ctrl+minus", "ctrl+0",
     # plain keys
     "enter", "escape", "tab", "space", "backspace", "up", "down", "left", "right", "pageup", "pagedown", "home", "end",
+    # text formatting and editing
+    "ctrl+b", "ctrl+i", "ctrl+u", "ctrl+k", "ctrl+e", "ctrl+d", "ctrl+h", "ctrl+o", "ctrl+enter", "shift+enter",
+    "shift+tab", "ctrl+backspace", "ctrl+home", "ctrl+end", "ctrl+left", "ctrl+right", "ctrl+shift+left",
+    "ctrl+shift+right", "shift+left", "shift+right", "shift+up", "shift+down", "shift+home", "shift+end",
+    "ctrl+shift+v", "ctrl+shift+n", "ctrl+j", "ctrl+g", "f2", "f3", "f6", "f12", "ctrl+shift+i",
     # desktop
-    "win+d", "win+shift+s", "printscreen",
+    "win+d", "win+shift+s", "printscreen", "win+e", "win+a", "win+n", "win+v", "win+period", "win+i", "win+tab",
+    "win+up", "win+down", "win+left", "win+right", "win+shift+left", "win+shift+right", "win+h",
+    # media
+    "volumeup", "volumedown", "volumemute", "playpause", "nexttrack", "prevtrack",
 }
 
 
@@ -84,7 +97,8 @@ def _send(events: list[tuple[int, int, int]]) -> None:
 def parse_combo(text: str) -> list[str]:
     """'Control + Shift + T' -> ['ctrl', 'shift', 't']; rejects anything not in SHORTCUTS."""
     low = (text or "").lower().replace("+", " ")
-    for spoken in ("page up", "page down", "print screen"):
+    for spoken in ("page up", "page down", "print screen", "volume up", "volume down", "volume mute", "play pause",
+                   "next track", "previous track", "prev track"):
         low = low.replace(spoken, spoken.replace(" ", ""))
     parts = [_ALIASES.get(p, p) for p in low.split()]
     parts = [p for n, p in enumerate(parts) if p != "plus" or n == len(parts) - 1]  # "control plus s"
@@ -239,14 +253,21 @@ def _place(hwnd: int, left: int, top: int, width: int, height: int) -> None:
     user32.SetWindowPos(hwnd, None, left - pad_l, top - pad_t, width + pad_l + pad_r, height + pad_t + pad_b, 0x0004 | 0x0010)
 
 
+_VK_UNASSIGNED = 0xE8
+
+
 def focus(hwnd: int) -> None:
     user32 = _user32()
     if user32.IsIconic(hwnd):
         user32.ShowWindow(hwnd, _SW_RESTORE)
-    # Windows only lets a program take the foreground just after input; a tap of
-    # Alt counts, and has no other effect.
-    user32.keybd_event(0x12, 0, 0, 0)
-    user32.keybd_event(0x12, 0, _KEYUP, 0)
+    if user32.GetForegroundWindow() == hwnd:
+        return
+    # Windows only lets a program take the foreground just after input. Tap an
+    # unassigned key (0xE8) for that: programs ignore it, where a lone Alt tap
+    # put the window in front into menu mode, which swallows the next keys and
+    # the mouse wheel (found in the live scroll test, 2026-12-24).
+    user32.keybd_event(_VK_UNASSIGNED, 0, 0, 0)
+    user32.keybd_event(_VK_UNASSIGNED, 0, _KEYUP, 0)
     user32.SetForegroundWindow(hwnd)
 
 
@@ -401,7 +422,8 @@ class PressKeysTool(SebasTool):
 
     def run(self, keys: str, times: int = 1) -> str:
         combo = parse_combo(keys)
-        if _own(foreground()) and "win" not in combo and combo != ["alt", "tab"]:
+        media = {"volumeup", "volumedown", "volumemute", "playpause", "nexttrack", "prevtrack"}
+        if _own(foreground()) and "win" not in combo and combo != ["alt", "tab"] and combo[-1] not in media:
             raise ToolError("My own window has the keyboard. Click into the program first, then ask by voice.")
         count = max(1, min(int(times or 1), 10))
         for _ in range(count):

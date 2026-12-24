@@ -1,7 +1,7 @@
 """File hands and desk hands. Files are exercised on a temporary folder standing in
-for Downloads and Documents (the Recycle Bin is replaced by a list); typing and
-windows use stand-ins for the keyboard and the window list, so nothing on the real
-desktop is touched."""
+for Downloads and Documents (the Recycle Bin is replaced by a list); typing, windows
+and the mouse use stand-ins for the keyboard, the window list, the screen and the
+mouse, so nothing on the real desktop is touched."""
 
 from __future__ import annotations
 
@@ -20,7 +20,7 @@ from sebas_bootstrap import load_env  # noqa: E402
 load_env()
 
 import sebas_actions  # noqa: E402
-from custom_tools import desk, files  # noqa: E402
+from custom_tools import desk, files, mouse  # noqa: E402
 from custom_tools._base import ToolError  # noqa: E402
 
 
@@ -149,7 +149,7 @@ def _window(hwnd, app, title, pid=100):
     return {"hwnd": hwnd, "app": app, "title": title, "pid": pid}
 
 
-class Desk(_Patched):
+class _DeskWorld(_Patched):
     def setUp(self):
         super().setUp()
         self.keys: list[tuple[int, int, int]] = []
@@ -163,6 +163,8 @@ class Desk(_Patched):
         self.patch(desk, "_title", lambda hwnd: next(w["title"] for w in self.windows if w["hwnd"] == hwnd))
         self.patch(desk.time, "sleep", lambda s: None)
 
+
+class Desk(_DeskWorld):
     def test_dictation_types_every_character(self):
         result = desk.TypeTextTool().run_now(text="Hi, ₹5\nok")
         self.assertTrue(result.success, result.content)
@@ -227,6 +229,101 @@ class Desk(_Patched):
         with self.assertRaises(ToolError):
             desk.windows_to_close("everything")  # must say what to keep
         self.assertEqual([w["hwnd"] for w in desk.windows_to_close("chrome")], [1])
+
+
+class Mouse(_DeskWorld):
+    """Finding, pointing, clicking and scrolling, with a fake screen (2000 x 1000), a
+    fake vision model and the glove, cursor and mouse events recorded instead of sent."""
+
+    def setUp(self):
+        super().setUp()
+        self.mouse: list[tuple[int, int]] = []
+        self.moves: list[tuple[int, int]] = []
+        self.gloves: list[tuple] = []
+        self.events: list[tuple] = []
+        self.reply = '{"found": true, "box_2d": [40, 60, 60, 100], "label": "Save", "app": "Notepad", "note": ""}'
+        self.under = {"hwnd": 1}
+        self.patch(mouse, "grab_screen", lambda: (b"png", (2000, 1000)))
+        self.patch(mouse, "ask_vision", lambda image, prompt: self.reply)
+        self.patch(mouse, "_send_mouse", self.mouse.extend)
+        self.patch(mouse, "move_to", lambda x, y: self.moves.append((x, y)))
+        self.patch(mouse, "cursor_pos", lambda: (5, 6))
+        self.patch(mouse, "window_at", lambda x, y: self.under["hwnd"])
+        self.patch(mouse, "window_rect", lambda hwnd: (0, 0, 800, 600))
+        self.patch(mouse, "show_glove", lambda *a: self.gloves.append(a))
+        self.patch(mouse, "hide_glove", lambda: self.gloves.append(("hidden",)))
+        self.patch(mouse, "_emit", lambda kind, **d: self.events.append((kind, d.get("phase"))))
+        self.patch(mouse.time, "sleep", lambda s: None)
+
+    def test_locate_turns_the_models_box_into_screen_pixels(self):
+        spot = mouse.locate("the save button")
+        self.assertEqual((spot["x"], spot["y"]), (160, 50))  # centre of x 60-100, y 40-60 per mille
+        self.assertEqual(spot["where"], "the top left of the screen")
+        self.reply = '{"found": false, "note": "There are two Save buttons."}'
+        with self.assertRaisesRegex(ToolError, "two Save buttons"):
+            mouse.locate("save")
+        self.reply = "not json at all"
+        with self.assertRaises(ToolError):
+            mouse.locate("save")
+
+    def test_pointing_shows_the_glove_and_clicks_nothing(self):
+        result = mouse.PointAtTool().run_now(target="save")
+        self.assertIn("Pointing at 'Save' in Notepad", result.content)
+        self.assertEqual(self.gloves[0][:2], (160, 50))
+        self.assertEqual(self.mouse, [])
+
+    def test_a_click_waits_for_yes_then_clicks_the_spot_it_showed(self):
+        parked = mouse.ClickOnTool().execute(target="save")
+        self.assertIn("NOT DONE YET", parked.content)
+        self.assertIn("Click 'Save' in Notepad", sebas_actions.pending_summary())
+        self.assertEqual((self.mouse, self.moves), ([], []))
+        self.assertEqual(self.events, [("hand", "ask")])
+        self.reply = '{"found": true, "box_2d": [900, 900, 1000, 1000], "label": "Elsewhere"}'  # the screen moved on
+        self.assertIn("Clicked 'Save'", sebas_actions.answer("yes"))
+        self.assertEqual(self.moves, [(160, 50)])  # where the glove pointed, not a fresh look
+        self.assertEqual(self.mouse, [(0x0002, 0), (0x0004, 0)])
+        self.assertIn(("hidden",), self.gloves)
+        self.assertEqual(self.events[-1], ("hand", "done"))
+
+    def test_no_means_no_click_and_double_and_right_clicks(self):
+        mouse.ClickOnTool().execute(target="save")
+        self.assertIn("left it as it was", sebas_actions.answer("no"))
+        self.assertEqual((self.mouse, self.events[-1]), ([], ("hand", "cancel")))
+        mouse.ClickOnTool().execute(target="reports folder", double=True)
+        sebas_actions.answer("yes")
+        self.assertEqual(self.mouse, [(0x0002, 0), (0x0004, 0)] * 2)
+        self.mouse.clear()
+        mouse.ClickOnTool().execute(target="file", button="right")
+        sebas_actions.answer("yes")
+        self.assertEqual(self.mouse, [(0x0008, 0), (0x0010, 0)])
+
+    def test_never_clicks_sebas_own_window_or_from_afar(self):
+        self.under["hwnd"] = 4  # Sebas's window
+        refused = mouse.ClickOnTool().execute(target="save")
+        self.assertFalse(refused.success)
+        self.assertEqual(sebas_actions.pending_summary(), "")
+        self.under["hwnd"] = 1
+        self.patch(mouse._base, "REMOTE_REQUEST", True)
+        self.assertFalse(mouse.ClickOnTool().execute(target="save").success)
+        self.assertEqual(self.mouse, [])
+
+    def test_scrolling_the_window_in_use_and_putting_the_mouse_back(self):
+        result = mouse.ScrollPageTool().run_now(direction="down", amount=3)
+        self.assertIn("Scrolled down 3 notches in 'Inbox - Google Chrome'", result.content)
+        self.assertEqual(self.mouse, [(0x0001, 0)] + [(0x0800, -120)] * 3)
+        self.assertEqual(self.moves, [(400, 300), (5, 6)])
+        self.front["hwnd"] = 4
+        self.assertFalse(mouse.ScrollPageTool().run_now(direction="up").success)
+
+    def test_wider_shortcuts_but_still_nothing_dangerous(self):
+        self.assertEqual(desk.parse_combo("volume up"), ["volumeup"])
+        self.assertEqual(desk.parse_combo("win + ."), ["win", "period"])
+        self.assertEqual(desk.parse_combo("Ctrl+B"), ["ctrl", "b"])
+        for refused in ("delete", "shift+delete", "win+l", "alt+f4", "ctrl+shift+esc"):
+            with self.assertRaises(ToolError, msg=refused):
+                desk.parse_combo(refused)
+        self.front["hwnd"] = 4  # media keys work even with Sebas's own window in front
+        self.assertTrue(desk.PressKeysTool().run_now(keys="next track").success)
 
 
 if __name__ == "__main__":

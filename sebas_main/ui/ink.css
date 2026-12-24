@@ -328,3 +328,19 @@ body[data-egg="sharingan"] #bust .pupils { animation: tomoe 0.9s linear infinite
 #bust[data-costume="tian"] .stache path[fill="#2a2420"], #bust[data-costume="tian"] .stache path[fill="#2c2826"] { fill: #e8e6e0; }
 body.nazarick { --ink: #3a0d16; --gold: #c8243f; --paper: #efe0dc; --card: #f5e9e6; background: var(--paper); }
 body.nazarick .panel { background: var(--card); }
+
+/* ---------- the glove's question before a click ---------- */
+#hand { position: absolute; top: 18px; right: 6px; z-index: 8; width: min(300px, 46%); display: none;
+  grid-template-columns: auto 1fr; gap: 6px 12px; align-items: center; padding: 12px 14px; background: var(--card); transform: rotate(1.2deg); }
+#hand.on { display: grid; animation: nudge-in .24s steps(4) both; }
+#hand::before { content: ""; position: absolute; inset: 0; border: 1.6px solid var(--ink); border-radius: 5px; filter: url(#inkRough); pointer-events: none; }
+#hand::after { content: ""; position: absolute; width: 62px; height: 18px; top: -9px; left: 40%; background: rgba(214, 196, 150, 0.8);
+  transform: rotate(-4deg); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.15); }
+.hand-glove { grid-row: span 2; width: 44px; height: 44px; animation: hand-tap 1.1s ease-in-out infinite; }
+@keyframes hand-tap { 50% { transform: translate(-3px, -3px); } }
+.hand-body { display: grid; gap: 2px; }
+.hand-body b { font-family: var(--hand); font-weight: 400; font-size: 18px; color: var(--ink); }
+.hand-body span { font-size: 16px; line-height: 1.3; }
+.hand-actions { grid-column: 2; display: flex; gap: 8px; justify-content: flex-end; }
+.hand-actions .game-btn { font-size: 14px; padding: 3px 12px; white-space: nowrap; }
+.hand-actions .yes { background: rgba(181, 134, 44, 0.22); }

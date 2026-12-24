@@ -21,6 +21,7 @@ from custom_tools import (  # noqa: F401
     media_system,
     memory,
     messages,
+    mouse,
     morning_briefing,
     notes,
     screentime,

@@ -31,7 +31,7 @@
 - [Status](#-status)
 - [Version History](#-version-history)
 
-**Current version: v1.11.2**
+**Current version: v1.13.0**
 
 ---
 
@@ -360,9 +360,22 @@ Sebas does not write code himself. He hands the task to **Claude Code**, running
 | *"type this: ..."* | Types your dictation into whichever program has the keyboard (up to 2,000 characters, one at a time, since a flood loses characters in some programs) |
 | *"put Chrome on the left and Code on the right"*, *"maximise this"*, *"minimise everything"*, *"switch to Spotify"* | Arranges windows |
 | *"close Chrome"*, *"close everything except Spotify"* | Asks for your yes, then asks each window to close as its X would, so unsaved work still prompts |
-| *"press Ctrl+S"* | From a fixed list of shortcuts (no Alt+F4, Win+L, Win+R or system menus) |
+| *"press Ctrl+S"*, *"make it bold"*, *"volume up"*, *"next track"*, *"snap this left"* | From a fixed list of shortcuts: editing and formatting, tabs, window snapping, media keys (never Alt+F4, Win+L, Win+R, Win+X, Delete, Shift+Delete, Ctrl+Shift+Esc) |
 
-Typing and shortcuts need the other program to have the keyboard, so ask **by voice**, not by typing into Sebas's own window.
+Typing and shortcuts need the other program to have the keyboard, so ask **by voice**, not by typing into Sebas's own window. Media keys work whatever is in front.
+
+### 🧤 Sebas's glove: the mouse
+
+| Say | What happens |
+|---|---|
+| *"where is the Save button?"*, *"show me the search box"* | Sebas finds it on the screen and his white glove points at it for a few seconds. Nothing is clicked |
+| *"click Save"*, *"double-click the Reports folder"*, *"right-click that file"* | The glove points at what he found and he asks *"May I click Save?"*. Only your **yes** clicks (by voice, or the *Yes, please* button on the card in his window). *No*, or anything else, and nothing happens |
+| *"scroll down"*, *"scroll up a lot"*, *"scroll Chrome down"* | Scrolls the window in use (or the one named); the mouse goes back where it was |
+
+- **Finding** is a screenshot of the main screen read by Gemini, which returns the thing's box; the click lands in its middle. The click goes where the glove pointed when you said yes.
+- **The glove** is a pen-and-ink drawing, in the same hand as his portrait: a white-gloved hand with hatched shading, a gold ring that pulses on the spot and a taped paper label. It floats above everything, but clicks pass straight through it and it never takes the keyboard.
+- **Never** on his own window, and never from Discord: clicking needs someone at the laptop to watch the glove and say yes.
+- To fill in a box: *"click the search box"*, yes, then *"type this: ..."*.
 
 ### ✅ A yes before anything hard to undo
 
@@ -596,6 +609,7 @@ The order: **Gemini key 1 → Gemini key 2 → a local model.**
 | Coding | `delegate_coding`, `coding_status`, `stop_coding`, `discard_coding`, `review_pr` | A new branch in a listed project; never commits; discard needs a yes |
 | Files | `find_files`, `open_file`, `manage_files`, `delete_files`, `undo_file_action` | Six personal folders only; never overwrites; delete needs a yes and uses the Recycle Bin |
 | Desk | `type_text`, `arrange_windows`, `close_apps`, `press_keys` | Listed shortcuts only; closing needs a yes |
+| Mouse | `point_at`, `click_on`, `scroll_page` | Every click needs a yes; never Sebas's own window; not from Discord |
 </details>
 
 - **Modes**: voice, text (`--text`) and microphone calibration (`--mic-test`).
@@ -846,7 +860,7 @@ Or type in the Service Bell, click a quick action, or ring the bell and just spe
 
 - **API check** (one request): `.venv\Scripts\python.exe sebas_bootstrap.py`
 - **Logs:** warnings and Sebas's own activity are kept in `~/.openjarvis/sebas/logs/sebas.log` (three rotating files of 1 MB), so you can look after the window has closed.
-- **Offline tests:** `run.bat --selftest` runs 213 tests in about 30 seconds.
+- **Offline tests:** `run.bat --selftest` runs 220 tests in about 30 seconds.
 
 <details>
 <summary><b>What the 213 offline tests cover</b></summary>
@@ -939,6 +953,7 @@ The model, persona and enabled tools live in [`sebas_main/configs/sebas/config.t
 - **Browser hands:** the extension in a test Edge 157 profile against a small local website (it connected in a second, read pages, searched, followed links, pressed an in-page button, refused a `file:` address, noticed its tab being closed, and reconnected 23 seconds after Sebas restarted). Real Gemini drove the loop over those recorded pages: it found a price in three requests, ignored an instruction planted in the page, and stopped for a yes before posting a review.
 - **Errands** with a real Gemini key (a four-step plan, and a three-step plan with one judgment step, both planned by Gemini from a spoken-style request) and with the real local `qwen2.5` (two judgment steps answered correctly in 63 seconds including loading the model, with 3 GB of RAM free).
 - **File hands** on a scratch folder in the real Downloads: move, rename, undo, zip, and a delete to the real Recycle Bin.
+- **The glove and the mouse (v1.13.0)**, on throwaway WinForms windows the test opened (never real apps): Gemini found the *Save* button in the middle of the right spot, the glove drew over it while clicks passed through, and the click pressed *Save* (not *Cancel* beside it). When another window covered the spot at click time, Sebas refused to click. Scrolling moved the list 4 out of 4 times, once two bugs were fixed: a wheel sent the instant the cursor lands is lost (now a real mouse move and a short wait first); and the Alt tap Windows needs before it lets a program bring a window to the front put that window in menu mode, which ate the wheel (now an unassigned key, and nothing at all if the window is already in front).
 - **Voice, day to day:** waking on "Sebas" and spoken requests with the real microphone (the log's misheard "rise"s led to the v1.11.0 fixes).
 - **Calls, clean mode:** with VB-Cable, after disabling *CABLE In 16ch* and quitting FxSound (22 Nov): the test tone reached CABLE Output (level 0.12) and a call was handled.
 - **Languages (v1.11.0)**, with synthetic speech (Kokoro English and Hindi voices, MMS Gujarati voice) through the real models on this laptop, its CPU about half busy: all six test sentences were detected as the right language; English in about 3.3 s, Hindi and Gujarati in 3.8–6 s (8.6 s for the first, which loads the model); the Hindi/Gujarati model loaded only on the first Hindi sentence (+330 MB) and was released when idle (941 → 631 MB). `large-v3-turbo` was measured at 15–19 s and `medium` at 12 s a sentence, so they were not used.
@@ -982,7 +997,9 @@ Every commit gets a version, and each version is tagged in git (`git checkout v1
 
 | Version | Date | Commit | What changed |
 |---|---|---|---|
-| v1.11.2 | 2026-11-22 | *next* | **VERSIONS.md**: every version with what it added in a few bullets |
+| **v1.13.0** | 2026-12-24 | *next* | **Sebas's glove**: *"click Save"* finds it on the screen (Gemini), points a pen-and-ink glove at it and clicks only after your yes (voice, or the card's buttons); *"where is ..."* points without clicking; *"scroll down"*. **Wider keyboard**: formatting, tabs, window snapping, media keys; still nothing that closes, locks, deletes or opens a system menu. Fix: bringing a window to the front no longer taps Alt |
+| **v1.12.0** | 2026-12-24 | `7353396` | **Ink & Paper**: the whole interface redrawn as a sketchbook, and an animated pen-and-ink portrait of Sebas |
+| v1.11.2 | 2026-11-22 | `c2617a8` | **VERSIONS.md**: every version with what it added in a few bullets |
 | v1.11.1 | 2026-11-22 | `c51f820` | Documentation brought up to date: architecture diagram, RAM figures, the 213 tests, live test results (calls clean mode, languages), folder layout, `run.bat` notes |
 | **v1.11.0** | 2026-11-22 | `f3315e5` | **English, Hindi and Gujarati**: language detected per sentence (tiny, then small for Hindi/Gujarati, loaded only when needed and released after 10 idle minutes), replies in your language, Sebas says when he switches; Hindi voice (Kokoro `hm_omega`) and a native Gujarati voice (MMS); Hindi/Gujarati yes and no. **Listening fixes**: 1.2 s pause allowed, 25 s requests, misheard "rise" understood, contacts/projects in the vocabulary, timing in the log |
 | v1.10.4 | 2026-11-22 | `72eda40` | Interface: the Calls panel keeps its text and buttons inside the frame (wraps instead of cutting off); the Ear (microphone) meter moved up under the Battery/Engine/Memory gauges and glows while Sebas listens; README: troubleshooting for calls stuck in speaker mode (VB-Cable "CABLE In 16ch" and FxSound) |

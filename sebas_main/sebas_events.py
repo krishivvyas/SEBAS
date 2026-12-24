@@ -11,6 +11,7 @@ Event kinds:
     speech      envelope: [0..1, ...], step: seconds per value (one sentence)
     mode        mode: cloud | local, model
     notice      text
+    hand        phase: ask | done | cancel, text (ask only): the glove is waiting for a yes to click
 """
 
 from __future__ import annotations

@@ -93,7 +93,10 @@ Any request you speak goes through 🧠, except the ones in [Answered on the lap
 | Dictation | *"Type this: …"* | 🧠 |
 | Windows | *"Put Chrome on the left and Code on the right"*, *"maximise this"*, *"switch to Spotify"* | 🧠 |
 | Close programs (asks for a yes) | *"Close Chrome"*, *"close everything except Spotify"* | 🧠 |
-| Shortcuts | *"Press Ctrl+S"* (listed shortcuts only) | 🧠 |
+| Shortcuts | *"Press Ctrl+S"*, *"make it bold"*, *"volume up"*, *"next track"* (listed shortcuts only) | 🧠 |
+| Point at things | *"Where is the Save button?"* (the glove points, nothing is clicked) | 🧠 + 🧠×1 (Gemini reads the screenshot) |
+| Click (asks for a yes) | *"Click Save"*, *"double-click the Reports folder"* | 🧠 + 🧠×1 |
+| Scroll | *"Scroll down"*, *"scroll Chrome up a lot"* | 🧠 |
 | Music | *"Pause"*, *"next song"*, *"what's playing?"* | 🧠 |
 | Settings | *"Turn Wi-Fi off"*, *"brightness 50"*, *"dark mode"* | 🧠 |
 | Screen | *"What's this error on my screen?"* | 🧠 + 🧠×1 (Gemini reads the screenshot) |
@@ -180,10 +183,12 @@ These are recognised on the laptop and answered instantly, with no Gemini reques
 
 ## Which version added what
 
-Current version: **v1.11.2**. A short list of every version is in [VERSIONS.md](VERSIONS.md); the full history, with commits, is in the [README](README.md#️-version-history).
+Current version: **v1.13.0**. A short list of every version is in [VERSIONS.md](VERSIONS.md); the full history, with commits, is in the [README](README.md#️-version-history).
 
 | Version | Features added |
 |---|---|
+| v1.13.0 | Sebas's glove: click by description after a yes, point at things, scroll; wider keyboard (formatting, snapping, media keys) |
+| v1.12.0 | Ink & Paper interface and the pen-and-ink portrait |
 | v1.11.2 | VERSIONS.md |
 | v1.11.1 | Documentation brought up to date |
 | v1.11.0 | English, Hindi and Gujarati (detected per sentence, replies and voices in each, models loaded only when used); listening fixes (longer pauses, misheard "rise", timing in the log) |

@@ -26,7 +26,7 @@ from custom_tools._base import SebasTool, ToolError
 _NOT_WORTH_TELLING = {"watch", "routine", "errand", "browse"}  # told in their own words elsewhere
 _ACTION_WORDS = {
     "send_message": "sent a message", "delete_files": "cleared files away", "close_apps": "closed programs",
-    "delegate_coding": "a coding job", "review_pr": "a pull request review", "type_text": "took dictation",
+    "delegate_coding": "a coding job", "review_pr": "a pull request review", "type_text": "took dictation", "click_on": "clicked on the screen",
     "files.move": "moved files", "files.rename": "renamed a file", "files.zip": "zipped files",
     "add_routine": "set a standing order", "watch_for": "set a watch",
 }

@@ -35,6 +35,7 @@ const TOOL_TEXT = {
   browse: "Stepping out to the browser", browsing: "Looking in on the browser",
   start_errand: "Setting out on an errand", errand: "Consulting the errand book",
   type_text: "Taking dictation", arrange_windows: "Arranging the desk", close_apps: "Closing up", press_keys: "Pressing the keys",
+  point_at: "Looking for it on the screen", click_on: "Reaching for the mouse", scroll_page: "Scrolling the page",
 };
 
 /* ---------------- Sound (synthesised; no audio files) ---------------- */
@@ -396,6 +397,7 @@ window.Sebas = {
       case "speech": live.envelope = evt.envelope || []; live.envStep = evt.step || 0.04; live.envStart = performance.now(); break;
       case "mode": setMode(evt.mode, evt.model); break;
       case "notice": addEntry("notice", evt.text); break;
+      case "hand": handCard(evt); break;
       case "gesture": gesture(evt.name); break;
       case "sleep": gesture("bow", 4000); setState("idle"); $("#farewell").classList.add("on"); break;
       case "egg": Eggs.play(evt.name); break;
@@ -427,6 +429,16 @@ async function refresh() {
   const a = api(); if (a) { try { applySnapshot(await a.snapshot()); } catch {} }
 }
 document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });
+/* The glove's question: "May I click Save?", answered by voice or with these buttons */
+function handCard(evt) {
+  const card = $("#hand");
+  if (evt.phase === "ask") { $("#hand-line").textContent = evt.text || "May I click it, sir?"; card.classList.add("on"); }
+  else card.classList.remove("on");
+}
+function wireHand() {
+  $("#hand-yes").addEventListener("click", () => { $("#hand").classList.remove("on"); send("yes"); });
+  $("#hand-no").addEventListener("click", () => { $("#hand").classList.remove("on"); send("no"); });
+}
 function send(text) {
   text = (text || "").trim(); if (!text) return;
   Sound.tick();
@@ -559,7 +571,7 @@ addEventListener("keydown", (e) => {
 
 /* ---------------- Boot ---------------- */
 function boot() {
-  buildRings(); buildDials(); startDust(); startHalo(); startClock(); wireControls();
+  buildRings(); buildDials(); startDust(); startHalo(); startClock(); wireControls(); wireHand();
   if (prefs.costume || params.get("costume") === "tian") setCostume(true, true);
   if (params.get("egg")) setTimeout(() => Eggs.play(params.get("egg")), 900); // for previews
   const skip = params.has("noboot");
