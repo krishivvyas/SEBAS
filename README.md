@@ -31,7 +31,7 @@
 - [Status](#-status)
 - [Version History](#-version-history)
 
-**Current version: v1.13.3**
+**Current version: v1.13.4**
 
 ---
 
@@ -58,7 +58,7 @@ A butler's sketchbook: aged cream paper with grain, hand-inked borders that wobb
 |---|---|
 | **The Ledger** (left) | The conversation, plus notices such as switching to the local model |
 | **The Household** (right) | Inked dial gauges for battery, CPU and memory; the Agenda (overdue in red); Accounts (spent today and this month); reminders; remembered facts; which mind is in use; a live microphone meter |
-| **The Service Bell** (bottom) | Type a request, click a quick action (briefing, workspace, deployments, GitHub, status), or ring the bell to talk without saying "Sebas". The 🎙 button beside the bell mutes the microphone (Sebas hears nothing, not even his name, until you click it again; typing still works) |
+| **The Service Bell** (bottom) | Type a request, click a quick action (briefing, workspace, deployments, GitHub, status), or ring the bell to talk without saying "Sebas". The 🎙 button beside the bell mutes the microphone (Sebas hears nothing, not even his name, until you click it again; typing still works; while muted the button turns red with a little *muted* tag above it) |
 | **Activity ticker** | Lines like *"Consulting the GitHub ledger…"* while tools run |
 | **"A word, sir" cards** | Taped to the corner of the stage: *"May I click Save?"* with **Yes, please** / **Not now** when [the glove](#-sebass-glove-the-mouse) wants to click; break, water and eye nudges with **Drank a glass** / **Very well** |
 | **Pomodoro and Calls** | A focus timer while a Pomodoro runs; during a call, the live transcript, a box to pass a silent message to the caller, *Take the call* and *Captions* |
@@ -1010,7 +1010,8 @@ Every commit gets a version, and each version is tagged in git (`git checkout v1
 
 | Version | Date | Commit | What changed |
 |---|---|---|---|
-| v1.13.3 | 2026-12-25 | *next* | Fix: the 🎙 mute button failed (`SebasApp` had no `set_muted`); a test now checks every call the window makes has a method behind it |
+| v1.13.4 | 2026-12-25 | *next* | Muted is now plain to see: a red inked ring and slash on the 🎙 button, a little red *muted* tag, a red placeholder in the box, a greyed bell and a flat ear meter |
+| v1.13.3 | 2026-12-25 | `25b6c6a` | Fix: the 🎙 mute button failed (`SebasApp` had no `set_muted`); a test now checks every call the window makes has a method behind it |
 | v1.13.2 | 2026-12-25 | `f221ef8` | README pictures redrawn for Ink & Paper (interface, moods, glove, Games Room, Discord avatar); interface section and folder layout brought up to date |
 | v1.13.1 | 2026-12-24 | `5fba759` | Commit hashes for v1.12.0 and v1.13.0; tags v1.11.0 to v1.13.0 added |
 | **v1.13.0** | 2026-12-24 | `2d1fab9` | **Sebas's glove**: *"click Save"* finds it on the screen (Gemini), points a pen-and-ink glove at it and clicks only after your yes (voice, or the card's buttons); *"where is ..."* points without clicking; *"scroll down"*. **Wider keyboard**: formatting, tabs, window snapping, media keys; still nothing that closes, locks, deletes or opens a system menu. Fix: bringing a window to the front no longer taps Alt |

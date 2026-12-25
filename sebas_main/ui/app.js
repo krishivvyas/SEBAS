@@ -177,6 +177,7 @@ function setMuted(on) {
   const b = $("#mute"); b.classList.toggle("on", on); b.setAttribute("aria-pressed", on);
   b.title = on ? "Unmute the microphone" : "Mute the microphone";
   $("#hint").textContent = on ? "Microphone muted. Type below, or unmute." : STATE_TEXT[live.state][1];
+  $("#ask").placeholder = on ? "Microphone muted: type to Sebas…" : "Ring for Sebas…";
   if (on) live.mic = 0;
 }
 function currentAmp(now) {

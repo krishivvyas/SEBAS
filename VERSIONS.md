@@ -2,11 +2,14 @@
 
 Every version of Sebas, newest first. **v1.N.0** adds features; **v1.N.x** is documentation, fixes and small changes. Full details are in the [README](README.md#️-version-history) and [FEATURES.md](FEATURES.md).
 
-**Current version: v1.13.3**
+**Current version: v1.13.4**
 
 ---
 
-### v1.13.3 · 2026-12-25
+### v1.13.4 · 2026-12-25
+- Muted is now plain to see, in ink: a red ring and slash on the 🎙 button, a small red *muted* tag above it, *"Microphone muted: type to Sebas…"* in the box, the bell greyed and the ear meter flat.
+
+### v1.13.3 · 2026-12-25 · `25b6c6a`
 - Fix: the 🎙 mute button raised an error (the window asked `SebasApp.set_muted`, which did not exist); muting and unmuting work, and the button shows the right state after a reload.
 - New test: every call the window makes reaches a real method.
 
