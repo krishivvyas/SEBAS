@@ -57,14 +57,14 @@ class LanguageChoice(unittest.TestCase):
 
     def test_hindi_is_transcribed_once_without_the_english_prompt(self):
         fake = FakeWhisper("hi")
-        text, lang = ears_with(fake).transcribe_with_language(np.zeros(16000, dtype=np.int16))
+        text, lang = ears_with(fake).transcribe_with_language(np.zeros(16000, dtype=np.int16), auto=True)
         self.assertEqual((text, lang), ("text in hi", "hi"))
         self.assertEqual(len(fake.calls), 1)
 
     def test_urdu_is_read_again_as_hindi(self):
         fake = FakeWhisper("ur", [("ur", 0.5), ("hi", 0.4), ("en", 0.1)])
         ears = ears_with(fake)
-        text, lang = ears.transcribe_with_language(np.zeros(16000, dtype=np.int16))
+        text, lang = ears.transcribe_with_language(np.zeros(16000, dtype=np.int16), auto=True)
         self.assertEqual(lang, "hi")
         self.assertEqual([c[0] for c in fake.calls], [None, "hi"])
         self.assertIsNone(fake.calls[1][1])  # no English vocabulary prompt on Hindi
@@ -127,19 +127,19 @@ class TheMix(unittest.TestCase):
         self.assertFalse(ears.indic_loaded())
         self.assertEqual(notices, [])  # already English: nothing to say
 
-    def test_hindi_loads_it_once_and_announces_once(self):
-        ears, opened, notices = self.make("hi", "hi")
-        with mock.patch.object(ears_mod.IdleRelease, "touch"):
+    def test_chosen_hindi_loads_it_once_and_announces_nothing(self):
+        ears, opened, notices = self.make("en", "hi")  # detection would say English: not asked
+        with mock.patch.object(ears_mod.IdleRelease, "touch"), mock.patch.object(ears_mod, "_chosen", ["hi"]):
             _, lang = ears.transcribe_with_language(self.pcm(), announce=True)
             ears.transcribe_with_language(self.pcm(), announce=True)
         self.assertEqual(lang, "hi")
         self.assertEqual(opened, ["tiny", "small.en", "small"])
-        self.assertEqual(notices, ["hi"])
+        self.assertEqual(notices, [])  # he chose it: nothing changed by itself
 
     def test_gujarati_taken_for_hindi_is_corrected_and_announced_once_as_gujarati(self):
         ears, _, notices = self.make("hi", "gu", indic_text="आजे शुं छे।")
         with mock.patch.object(ears_mod.IdleRelease, "touch"):
-            text, lang = ears.transcribe_with_language(self.pcm(), announce=True)
+            text, lang = ears.transcribe_with_language(self.pcm(), announce=True, auto=True)
         self.assertEqual(lang, "gu")
         self.assertEqual(text, "આજે શું છે.")  # Devanagari letters turned into Gujarati script
         self.assertEqual(notices, ["gu"])
@@ -147,26 +147,26 @@ class TheMix(unittest.TestCase):
     def test_back_to_english_is_announced(self):
         ears, _, notices = self.make("hi", "hi")
         with mock.patch.object(ears_mod.IdleRelease, "touch"):
-            ears.transcribe_with_language(self.pcm(), announce=True)
+            ears.transcribe_with_language(self.pcm(), announce=True, auto=True)
             ears._models["detect"].lang = "en"
-            ears.transcribe_with_language(self.pcm(), announce=True)
+            ears.transcribe_with_language(self.pcm(), announce=True, auto=True)
         self.assertEqual(notices, ["hi", "en"])
 
     def test_a_caller_speaking_hindi_is_not_announced(self):
         ears, _, notices = self.make("hi", "hi")
         with mock.patch.object(ears_mod.IdleRelease, "touch"):
-            _, lang = ears.transcribe_with_language(self.pcm())  # calls and Discord: announce=False
+            _, lang = ears.transcribe_with_language(self.pcm(), auto=True)  # callers: detected, not announced
         self.assertEqual((lang, notices), ("hi", []))
 
     def test_idle_release_lets_the_model_go(self):
         ears, opened, _ = self.make("hi", "hi")
         with mock.patch.object(ears_mod.IdleRelease, "touch"):
-            ears.transcribe_with_language(self.pcm())
+            ears.transcribe_with_language(self.pcm(), auto=True)
         self.assertTrue(ears.indic_loaded())
         ears._indic_idle._fire()
         self.assertFalse(ears.indic_loaded())
         with mock.patch.object(ears_mod.IdleRelease, "touch"):
-            ears.transcribe_with_language(self.pcm())  # loads again when needed
+            ears.transcribe_with_language(self.pcm(), auto=True)  # loads again when needed
         self.assertEqual(opened.count("small"), 2)
 
     def test_idle_timer_fires_after_the_set_minutes(self):

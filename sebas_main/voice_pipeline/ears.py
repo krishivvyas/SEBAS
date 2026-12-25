@@ -131,6 +131,47 @@ LANGUAGE_NOTICES = {
 }
 
 
+# --- the language the master chose --------------------------------------------
+# His requests are read in this language only: no guessing per request (it took
+# English for Hindi now and then). It changes only when he says so ("speak Hindi",
+# "switch to English", "हिंदी में बोलो"...: sebas_quick.py), and is kept across restarts.
+# Callers on a phone call are still detected automatically.
+
+def _language_path():
+    from openjarvis.core.paths import get_data_dir
+
+    return get_data_dir() / "sebas" / "language.json"
+
+
+_chosen: list[str] = []
+
+
+def chosen_language() -> str:
+    if not _chosen:
+        try:
+            import json
+
+            lang = json.loads(_language_path().read_text("utf-8")).get("language", "en")
+        except (OSError, ValueError):
+            lang = "en"
+        _chosen.append(lang if lang in LANGUAGES else "en")
+    return _chosen[0]
+
+
+def set_language(lang: str) -> None:
+    import json
+
+    if lang not in LANGUAGES:
+        raise ValueError(lang)
+    _chosen[:] = [lang]
+    try:
+        path = _language_path()
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps({"language": lang}), "utf-8")
+    except OSError:
+        logger.exception("Could not save the chosen language")
+
+
 def idle_minutes() -> float:
     """After this long without Hindi or Gujarati, their models are let go."""
     try:
@@ -295,16 +336,26 @@ class Ears:
             except Exception:
                 logger.exception("Could not announce the change of language")
 
-    def transcribe_with_language(self, pcm: np.ndarray, announce: bool = False) -> tuple[str, str]:
+    def transcribe_with_language(self, pcm: np.ndarray, announce: bool = False,
+                                 auto: bool = False) -> tuple[str, str]:
         """Transcribe 16 kHz int16 mono audio; returns (text, "en" / "hi" / "gu").
-        With ``announce`` (the user's own requests), a change of language is
-        announced through ``on_language_change``."""
+        The master's speech is read in the language he chose (chosen_language());
+        ``auto`` (callers on a phone call) detects it instead, announcing nothing."""
         self.load()
         audio = pcm.astype(np.float32) / 32768.0
         started = time.monotonic()
         if self.english_only:
             text, _ = self._run(audio, "en")
             language = "en"
+        elif not auto:
+            language = chosen_language()
+            if self.mixed:
+                model = self._models["en"] if language == "en" else self._indic()
+                text, _ = self._run(audio, language, model)
+            else:
+                text, _ = self._run(audio, language)
+            self.spoken_language = language
+            announce = False  # nothing changed by itself
         elif self.mixed:
             language = self._detect(audio)
             if announce:
@@ -325,9 +376,9 @@ class Ears:
                     (time.monotonic() - started) * 1000, self._model_size, language)
         return text, language
 
-    def transcribe(self, pcm: np.ndarray, announce: bool = False) -> str:
+    def transcribe(self, pcm: np.ndarray, announce: bool = False, auto: bool = False) -> str:
         """Transcribe 16 kHz int16 mono audio (the language is kept in ``last_language``)."""
-        return self.transcribe_with_language(pcm, announce)[0]
+        return self.transcribe_with_language(pcm, announce, auto)[0]
 
     def listen(self, wait_seconds: float = 6.0, announce: bool = True) -> str:
         """Record one utterance; return "" if nobody starts speaking within ``wait_seconds``."""

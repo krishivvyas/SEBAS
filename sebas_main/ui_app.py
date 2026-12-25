@@ -109,11 +109,36 @@ class SebasApp:
         if self.mouth is not None:
             notes.set_reader(self.mouth.speak)
 
+        import sebas_eyes
+
         def announce(text: str) -> None:
+            if sebas_eyes.EYES is not None and sebas_eyes.EYES.hold(text):
+                return  # you are away: said when you are back
+            emit("transcript", role="sebas", text=text)
+            self._speak(text)
+
+        def greet(text: str) -> None:  # the welcome back: said straight away, never held
             emit("transcript", role="sebas", text=text)
             self._speak(text)
 
         set_announcer(announce)
+        if sebas_eyes.enabled():
+            from voice_pipeline.name_listener import is_muted, set_muted
+
+            mic = self.voice and self.listener is not None
+
+            def lock(on: bool) -> None:
+                if not on:
+                    return  # back: the mic is unmuted; the window stays where you left it
+                if self.mouth is not None:
+                    self.mouth.stop()
+                try:
+                    self.bridge.window.minimize()
+                except Exception:
+                    logger.debug("Could not minimise the window", exc_info=True)
+                emit("state", state="idle")
+
+            sebas_eyes.Eyes(greet, set_muted if mic else None, is_muted if mic else None, lock).start()
         from sebas_scheduler import Scheduler
 
         import run_sebas as _rs
@@ -239,10 +264,22 @@ class SebasApp:
     # --- called from the page -------------------------------------------------
     def submit(self, text: str) -> None:
         text = (text or "").strip()
+        if text and self._locked():
+            emit("notice", text="Sebas answers only his master. If it is you, sir, look at the camera.")
+            return
         if text:
             self._requests.put(text)
 
+    @staticmethod
+    def _locked() -> bool:
+        import sebas_eyes
+
+        return sebas_eyes.EYES is not None and sebas_eyes.EYES.locked
+
     def push_to_talk(self) -> bool:
+        if self._locked():
+            emit("notice", text="Sebas answers only his master. If it is you, sir, look at the camera.")
+            return False
         if self.listener is None or not self.voice:
             emit("notice", text="The microphone is not available in this mode.")
             return False
@@ -260,6 +297,9 @@ class SebasApp:
         if self.listener is None or not self.voice:
             emit("notice", text="The microphone is not available in this mode.")
             return False
+        if not on and self._locked():
+            emit("notice", text="The microphone stays off until I see my master.")
+            return is_muted()
         set_muted(bool(on))
         return is_muted()
 
@@ -273,7 +313,10 @@ class SebasApp:
                 for due, text, _ in sorted(laptop._reminders.values(), key=lambda r: r[0])
             ]
         brain = self.brain
+        import sebas_eyes
+
         return {
+            "eyes": sebas_eyes.EYES.state if sebas_eyes.EYES is not None else "OFF",
             "mode": brain.mode if brain else "starting",
             "model": brain.short_description if brain else "",
             "memory": memory.read_facts(),

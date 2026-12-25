@@ -147,9 +147,44 @@ _RULES: list[tuple[re.Pattern, Callable, bool]] = [(re.compile(p), f, acts) for 
 ]]
 
 
+_LANGUAGE_WORDS = {
+    "en": ("english", "angrezi", "angreji", "अंग्रेज़ी", "अंग्रेजी", "इंग्लिश", "ઇંગ્લિશ", "અંગ્રેજી"),
+    "hi": ("hindi", "हिंदी", "हिन्दी", "હિન્દી", "હિંદી"),
+    "gu": ("gujarati", "gujrati", "गुजराती", "ગુજરાતી"),
+}
+_SWITCH_WORDS = ("speak", "talk", "switch", "change", "reply", "answer", "respond", "language", "bolo", "baat",
+                 "बोलो", "बोल", "बात", "भाषा", "बदलो", "स्पीक", "स्विच", "चेंज", "टॉक", "બોલો", "બોલ", "વાત", "ભાષા", "બદલો")
+_NOT_A_SWITCH = ("translate", "meaning", "what is", "what's", "how do you say", "how to say", "अनुवाद", "અનુવાદ")
+
+
+def language_switch(text: str) -> str | None:
+    """"Speak Hindi", "switch to English", "हिंदी में बोलो", "ગુજરાતીમાં વાત કરો": the language
+    he should listen and answer in from now on, or None. Only when asked: he never switches by himself."""
+    plain = _plain(text)
+    if not plain or len(plain.split()) > 9 or any(w in plain for w in _NOT_A_SWITCH):
+        return None
+    found = [lang for lang, words in _LANGUAGE_WORDS.items() if any(w in plain for w in words)]
+    if len(found) != 1 or not any(w in plain for w in _SWITCH_WORDS):
+        return None
+    return found[0]
+
+
+def _switch_language(lang: str) -> str:
+    from voice_pipeline.ears import LANGUAGE_NAMES, LANGUAGE_NOTICES, chosen_language, set_language
+
+    if chosen_language() == lang:
+        return f"I am already speaking {LANGUAGE_NAMES[lang]}, sir."
+    set_language(lang)
+    logger.info("Language set to %s by the master", LANGUAGE_NAMES[lang])
+    return LANGUAGE_NOTICES[lang]
+
+
 def answer(text: str) -> str | None:
     """The quick answer to ``text``, or None when it is a job for Gemini."""
     remote = bool(re.match(r"^\(Written to you on Discord", text or ""))
+    lang = language_switch(text)
+    if lang is not None:
+        return _switch_language(lang)
     plain = _plain(text)
     if not plain or len(plain) > 60:
         return None

@@ -7,6 +7,8 @@
 notepad = "notepad.exe"
 calculator = "calc.exe"
 "file explorer" = "explorer.exe"
+"task manager" = "taskmgr.exe"
+settings = "ms-settings:"
 antigravity = 'C:\Users\krish\AppData\Local\Programs\Antigravity IDE\Antigravity IDE.exe'
 spotify = "spotify:"
 

@@ -5,3 +5,5 @@ pycaw>=20240210  # laptop: volume control (Windows)
 discord.py[voice]==2.7.1   # sebas_discord: the private Discord bot; [voice] adds PyNaCl + davey for the voice channel
 pillow>=10          # assist: screenshots for the screen reader
 pypdf>=4            # notes: reading PDFs aloud
+opencv-python-headless>=4.9  # sebas_eyes: webcam, face detection (YuNet) and recognition (SFace)
+watchdog>=4         # sebas_eyes: the sentinel's live feed of files changed while you are away

@@ -2,12 +2,25 @@
 
 Every version of Sebas, newest first. **v1.N.0** adds features; **v1.N.x** is documentation, fixes and small changes. Full details are in the [README](README.md#️-version-history) and [FEATURES.md](FEATURES.md).
 
-**Current version: v1.15.0**
+**Current version: v1.16.0**
 
 ---
 
+### v1.16.0 · 2026-12-25
+- **Eyes**: the webcam, glanced at every 5 s (open about a second, never while another program uses it or during a call), once your face is learnt (*"Sebas, learn my face"*; kept as numbers, no photo).
+- **Presence**: away after a minute with no face and no keyboard or mouse: he locks down (microphone muted, window minimised, speech stopped, typed requests refused, announcements held, nudges skipped); a face he does not know locks him down too; on return he unmutes and says *"Welcome back, sir"* with what waited.
+- **Show him things**: *"what's this?"* sends one webcam photo to Gemini (`look_through_webcam`).
+- **Security sentinel**: an unknown face, or the keyboard/mouse in use while you are unseen, starts an incident in a new private `#sentinel` Discord channel: a webcam photo, then live window switches, files opened/changed/moved/deleted, a screenshot every minute and a webcam photo every 3½ minutes, all sent from memory and never kept on the laptop; a text log in `sentinel.log`. *"It's me"* ends it.
+- Eyes ON / AWAY / GUARD / LEARN in the window's stage notes, in red ink while on guard.
+- New packages: `opencv-python-headless`, `watchdog`.
+- **Who is this? Shall I log them?** asked in `#sentinel` at every incident (face visible or not); logged people get one quiet line instead of an alarm; unknown people logged are flagged as seen before; *me* teaches your face in a mask; *stop* ends the feed.
+- Fix: **the language changes only when you say so** (*"speak Hindi"*, *"switch to English"*, in any of the three); it used to be guessed per sentence and sometimes jumped to Hindi. Callers are still detected automatically.
+- Fixes: a relative with a clear face now counts as a stranger (a clear face must match 0.55, not 0.40); learning the face again adds views; each glance's match score is logged.
+- Fix: *"open Task Manager"* opened Calculator (Task Manager was not on the approved list, and Gemini picked the nearest name). Task Manager and Settings are now on it, and `open_app` / `open_website` refuse to open anything other than what you named.
+- Fix: when a model failed after running a tool and the next model was asked, the tool ran again (Task Manager opened twice); the retry is now told what is already done.
+
 ### v1.15.0 · 2026-12-25
-- **Smart thinking**: minimal thinking for everyday requests, low for multi-step and reasoning ones (`SEBAS_GEMINI_THINKING` still forces one level).
+- **Smart thinking**: minimal thinking for everyday requests (a model that refuses minimal is retried at low and remembered), low for multi-step and reasoning ones (`SEBAS_GEMINI_THINKING` still forces one level).
 - **Fewer tools per request**: a small core, the last two requests' tools and the best keyword matches (7–16 of ~90); `more_tools` brings the full list when needed.
 - **Instant answers** on the laptop, no Gemini: time, date, battery, volume, mute, music, agenda, spending.
 - First words after 2.2 s on average instead of 4.7 s.

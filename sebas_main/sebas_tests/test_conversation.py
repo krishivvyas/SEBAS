@@ -237,6 +237,41 @@ class GeminiStreaming(unittest.TestCase):
         self.assertEqual(len(attempts), 2)
 
 
+class NothingTwice(unittest.TestCase):
+    def test_a_retry_is_told_what_already_ran(self):
+        """Task Manager opened twice: the first model ran the tool, then failed; the next one ran it again."""
+        import sebas_brain
+
+        prompts = []
+
+        def fake_ask(self, provider, text):
+            prompts.append(text)
+            if len(prompts) == 1:
+                sebas_brain._DONE.append(("open_app", "Opened task manager."))
+                from sebas_tests.test_sebas import _quota
+
+                raise _quota(30000)
+            return "Task Manager is open, sir."
+
+        with mock.patch.dict(os.environ, {"GEMINI_API_KEY": "k1", "GEMINI_API_KEY_2": ""}), \
+                mock.patch.object(sebas_brain, "gemini_reachable", return_value=True), \
+                mock.patch.object(sebas_brain, "choose_gemini_models", side_effect=lambda k: ["flash-a", "flash-b"]), \
+                mock.patch.object(sebas_brain, "choose_lite_models", side_effect=lambda k: ["lite"]), \
+                mock.patch.object(sebas_brain, "choose_local_models", return_value=["qwen"]), \
+                mock.patch.object(sebas_brain.Brain, "_restore_spent_models", lambda self: None), \
+                mock.patch.object(sebas_brain.Brain, "_remember_spent_model", lambda *a: None), \
+                mock.patch.object(sebas_brain.Brain, "_start_local_keepalive", lambda *a, **k: None), \
+                mock.patch.object(sebas_brain.Brain, "_ask_once", fake_ask), \
+                mock.patch.object(sebas_brain, "note_gemini_use", lambda units=1: None):
+            brain = sebas_brain.Brain()
+            reply = brain.ask("open task manager")
+        self.assertEqual(reply, "Task Manager is open, sir.")
+        self.assertEqual(prompts[0], "open task manager")
+        self.assertIn("Do NOT call these tools again", prompts[1])
+        self.assertIn("open_app -> Opened task manager.", prompts[1])
+        self.assertEqual(brain._history[-2].content, "open task manager")  # history keeps his words
+
+
 class ThisAndThat(unittest.TestCase):
     def test_selection_is_returned_with_the_program(self):
         from custom_tools import context

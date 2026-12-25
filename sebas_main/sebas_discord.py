@@ -8,6 +8,7 @@ only to you and the bot, with five channels:
     #briefings  morning briefing, evening check-in, weekly recap
     #ledger     what changed: tasks, expenses, journal, memory
     #status     one message he keeps updated: battery, mind, agenda, spending
+    #sentinel   someone else at the laptop while you are away: photo, then a live feed
 
 and a private voice channel, "Sebas Voice". Voice notes sent in #sebas are
 transcribed on the laptop and answered with text and a voice note; while the
@@ -52,6 +53,7 @@ CHANNELS = {
     "ledger": "A record of what changed: tasks, expenses, journal and memory.",
     "status": "A live summary, updated every few minutes.",
     "commands": "Everything you can ask Sebas from Discord, by category (read-only).",
+    "sentinel": "Security: who used the laptop while you were away, posted live (pictures are not kept on the laptop).",
 }
 LEDGER_TOOLS = {
     "add_task": "Agenda", "complete_task": "Agenda", "log_expense": "Accounts", "undo_expense": "Accounts",
@@ -63,7 +65,8 @@ HELP = (
     "- Laptop actions (opening apps, music, locking, Wi-Fi...) wait for your **yes** before I act.\n"
     "- Send a **voice note** and I answer with one; join **Sebas Voice** and I speak my replies there.\n"
     "- `!status` for a quick summary, `!help` for this note.\n"
-    "Alerts arrive in #alerts, briefings in #briefings, changes in #ledger, and #status stays current."
+    "Alerts arrive in #alerts, briefings in #briefings, changes in #ledger, and #status stays current.\n"
+    "If someone else uses the laptop while you are away, #sentinel shows it live."
 )
 SLEEP_REFUSAL = (
     "I must respectfully decline, sir: sent to sleep from here, I could not be woken again "
@@ -542,6 +545,13 @@ class DiscordBridge:
     async def _on_message(self, message) -> None:
         if message.author.bot or self.owner_id is None or message.author.id != self.owner_id:
             return
+        sentinel = self.channels.get("sentinel")
+        if sentinel is not None and message.channel.id == sentinel.id and message.content.strip():
+            import sebas_eyes  # "who is this?" / "shall I log them?" answers
+
+            reply = await asyncio.get_running_loop().run_in_executor(None, sebas_eyes.answer_sentinel, message.content)
+            await message.reply(reply, mention_author=False)
+            return
         if self.channels.get("sebas") is None or message.channel.id != self.channels["sebas"].id:
             return
         text = message.content.strip()
@@ -701,6 +711,20 @@ class DiscordBridge:
         asyncio.run_coroutine_threadsafe(post(), self.loop)
         return True
 
+    def send_files(self, channel: str, text: str, files: list[tuple[str, bytes]]) -> bool:
+        """Text with pictures, straight from memory: nothing is written to disk."""
+        import discord
+
+        if not self.ready.is_set() or channel not in self.channels:
+            return False
+
+        async def post() -> None:
+            attached = [discord.File(io.BytesIO(data), filename=name) for name, data in files if data]
+            await self.channels[channel].send(text[:1900], files=attached or None)
+
+        asyncio.run_coroutine_threadsafe(post(), self.loop)
+        return True
+
     def post_to(self, channel_name: str, text: str) -> str:
         """Post, as the bot, to any text channel of the master's own server, by name
         (custom_tools/messages.py). Returns the channel's name; raises ValueError
@@ -742,7 +766,9 @@ class DiscordBridge:
 
     @staticmethod
     def user_away() -> bool:
-        return idle_seconds() >= _AWAY_SECONDS
+        import sebas_eyes
+
+        return sebas_eyes.away() or idle_seconds() >= _AWAY_SECONDS
 
     # --- the ledger and the live status --------------------------------------
     def _on_event(self, kind: str, data: dict[str, Any]) -> None:

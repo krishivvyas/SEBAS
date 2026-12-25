@@ -174,6 +174,79 @@ class Thinking(unittest.TestCase):
             cloud.THINKING.level = None
 
 
+class RightProgram(unittest.TestCase):
+    """Asked for Task Manager, he once opened Calculator: the nearest name on the approved list."""
+
+    def test_names_match_or_not(self):
+        from custom_tools.laptop import same_thing
+
+        self.assertFalse(same_thing("task manager", "calculator", "calc.exe"))
+        self.assertTrue(same_thing("task manager", "task manager", "taskmgr.exe"))
+        self.assertTrue(same_thing("calc", "calculator", "calc.exe"))
+        self.assertTrue(same_thing("the file explorer", "file explorer", "explorer.exe"))
+        self.assertTrue(same_thing("explorer", "file explorer", "explorer.exe"))
+        self.assertTrue(same_thing("Spotify app", "spotify", "spotify:"))
+        self.assertFalse(same_thing("chrome", "notepad", "notepad.exe"))
+
+    def test_a_substitute_is_refused_and_nothing_opens(self):
+        from custom_tools import laptop
+        from custom_tools._base import ToolError
+
+        with mock.patch.object(laptop, "launch") as launch:
+            with self.assertRaises(ToolError) as caught:
+                laptop.OpenAppTool().run(name="calculator", said="task manager")
+            launch.assert_not_called()
+            self.assertIn("not on the approved", str(caught.exception))
+            laptop.OpenAppTool().run(name="task manager", said="task manager")
+        launch.assert_called_once_with("taskmgr.exe")
+
+    def test_the_model_must_say_what_was_asked(self):
+        from custom_tools import laptop
+
+        schema = laptop.OpenAppTool().parameter_schema()
+        self.assertIn("said", schema["required"])
+        self.assertIn("task manager", schema["properties"]["name"]["enum"])
+
+
+class MinimalRefused(unittest.TestCase):
+    def test_a_model_that_refuses_minimal_is_asked_again_at_low(self):
+        from openjarvis.engine import cloud
+
+        sent = []
+
+        class Models:
+            def generate_content(self, model, contents, config):
+                level = config.thinking_config.thinking_level
+                sent.append(str(level))
+                if "MINIMAL" in str(level):
+                    raise RuntimeError("400 INVALID_ARGUMENT. Thinking level MINIMAL is not supported for this model.")
+                part = types.SimpleNamespace(text="Good morning, sir.", thought=False, function_call=None,
+                                             thought_signature=None)
+                cand = types.SimpleNamespace(content=types.SimpleNamespace(parts=[part]), finish_reason="STOP")
+                return types.SimpleNamespace(candidates=[cand], usage_metadata=None, text="Good morning, sir.")
+
+        engine = cloud.CloudEngine.__new__(cloud.CloudEngine)
+        engine._google_client = types.SimpleNamespace(models=Models())
+        cloud.THINKING.level = "minimal"
+        cloud._NO_MINIMAL.discard("gemini-3.9-flash")
+        try:
+            from openjarvis.core.types import Message, Role
+
+            with mock.patch.dict("os.environ", {"SEBAS_GEMINI_THINKING": ""}):
+                try:
+                    engine._generate_google([Message(role=Role.USER, content="good morning")], model="gemini-3.9-flash",
+                                            temperature=0.3, max_tokens=100)
+                except Exception as exc:  # only the reply's unpacking may differ; the retry is what matters
+                    self.assertNotIn("MINIMAL", str(exc))
+                self.assertIn("gemini-3.9-flash", cloud._NO_MINIMAL)
+                self.assertEqual(len(sent), 2)
+                self.assertIn("MINIMAL", sent[0])
+                self.assertIn("LOW", sent[1])
+        finally:
+            cloud.THINKING.level = None
+            cloud._NO_MINIMAL.discard("gemini-3.9-flash")
+
+
 class Resting(unittest.TestCase):
     """The request model and the voice let go after a quiet spell, and come back on speech."""
 
@@ -236,3 +309,63 @@ class Resting(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class LanguageOnlyWhenAsked(unittest.TestCase):
+    """It switched to Hindi by itself: now only "speak Hindi" changes it."""
+
+    def setUp(self):
+        from voice_pipeline import ears
+
+        self.ears = ears
+        self.saved = []
+        patches = [mock.patch.object(ears, "_chosen", ["en"]),
+                   mock.patch.object(ears, "_language_path", side_effect=OSError)]
+        for p in patches:
+            p.start()
+        self.addCleanup(mock.patch.stopall)
+
+    def fake_ears(self, mixed=False):
+        e = object.__new__(self.ears.Ears)
+        e.english_only, e.mixed = False, mixed
+        e.last_language = e.spoken_language = "en"
+        e._model_size = "test"
+        e.on_language_change = mock.Mock()
+        e.load = lambda: None
+        e._detect = mock.Mock(return_value="hi")
+        e._models = {"en": "EN"}
+        e._indic = lambda: "INDIC"
+        e._run = mock.Mock(return_value=("words", None))
+        return e
+
+    def test_requests_are_read_in_the_chosen_language_without_guessing(self):
+        import numpy as np
+
+        for mixed in (False, True):
+            e = self.fake_ears(mixed)
+            text, lang = e.transcribe_with_language(np.zeros(1600, np.int16), announce=True)
+            self.assertEqual(lang, "en")
+            self.assertEqual(e._run.call_args.args[1], "en")  # told English, not left to detect
+            e._detect.assert_not_called()
+            e.on_language_change.assert_not_called()
+
+    def test_callers_are_still_detected(self):
+        import numpy as np
+
+        e = self.fake_ears(mixed=True)
+        _, lang = e.transcribe_with_language(np.zeros(1600, np.int16), auto=True)
+        self.assertEqual(lang, "hi")
+
+    def test_only_asking_switches(self):
+        import sebas_quick
+
+        for said, lang in [("Sebas, speak Hindi", "hi"), ("switch to English please", "en"),
+                           ("हिंदी में बोलो", "hi"), ("स्पीक इंग्लिश", "en"), ("ગુજરાતીમાં વાત કરો", "gu")]:
+            self.assertEqual(sebas_quick.language_switch(said), lang, said)
+        for said in ["translate this to Hindi", "what is hello in Gujarati", "play some hindi songs", "open youtube"]:
+            self.assertIsNone(sebas_quick.language_switch(said), said)
+        self.assertEqual(sebas_quick.answer("speak hindi"), self.ears.LANGUAGE_NOTICES["hi"])
+        self.assertEqual(self.ears.chosen_language(), "hi")
+        self.assertIn("already", sebas_quick.answer("speak hindi"))
+        sebas_quick.answer("switch to english")
+        self.assertEqual(self.ears.chosen_language(), "en")

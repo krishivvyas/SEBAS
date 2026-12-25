@@ -364,3 +364,7 @@ body[data-state="speaking"] #avatar { cursor: pointer; }
 body[data-calm="1"] *, body[data-calm="1"] *::before, body[data-calm="1"] *::after { animation-play-state: paused !important; }
 body[data-calm="1"] #dust { opacity: 0; transition: opacity .6s; }
 
+/* Eyes, in the stage notes: red ink while the sentinel is on guard, faint while away */
+#tel-eyes[data-eyes="GUARD"] { color: var(--red, #9c3a35); text-decoration: underline wavy; text-underline-offset: 3px; }
+#tel-eyes[data-eyes="AWAY"], #tel-eyes[data-eyes="LEARN"], #tel-eyes[data-eyes="PAUSED"] { opacity: 0.6; font-style: italic; }
+

@@ -318,6 +318,20 @@ _DEEP_WORDS = re.compile(
     r"debug|why|research|organi[sz]e|review|write|draft|essay|strategy|pros and cons)\b", re.IGNORECASE)
 
 
+# Tools that finished during the request being answered (name, result): if that model then
+# fails and the next one is asked, it is told these are done, so nothing runs twice
+# (Task Manager once opened twice this way).
+_DONE: list[tuple[str, str]] = []
+
+
+def _with_done(text: str) -> str:
+    if not _DONE:
+        return text
+    done = "; ".join(f"{name} -> {result[:160]}" for name, result in _DONE)
+    return (f"{text}\n[Already done for this request by an earlier attempt: {done}. Do NOT call these tools "
+            "again; just tell the master the outcome.]")
+
+
 def thinking_for(text: str) -> str:
     """How hard Gemini should think: "minimal" for everyday requests (first words in about
     a second instead of four, measured), "low" for multi-step or reasoning work: several
@@ -550,6 +564,8 @@ class Brain:
             emit("tool", phase="start", tool=event.data.get("tool", ""))
 
         def finished(event) -> None:
+            if event.data.get("success") and event.data.get("tool") not in ("more_tools", ""):
+                _DONE.append((event.data.get("tool", ""), str(event.data.get("result", ""))))
             emit("tool", phase="end", tool=event.data.get("tool", ""), success=bool(event.data.get("success")),
                  result=str(event.data.get("result", ""))[:500])
 
@@ -596,7 +612,10 @@ class Brain:
         # The agent is named explicitly: otherwise OpenJarvis diverts anything
         # containing "good morning" to its separate morning_digest agent.
         # The model has no clock: give it one, so "by Friday" becomes a date.
-        stamped = f"[Now: {datetime.now().strftime('%A %d %B %Y, %I:%M %p')}]{_in_front()} {text}"
+        from voice_pipeline.ears import LANGUAGE_NAMES, chosen_language
+
+        speak = LANGUAGE_NAMES.get(chosen_language(), "English")
+        stamped = f"[Now: {datetime.now().strftime('%A %d %B %Y, %I:%M %p')}] [Speak: {speak}]{_in_front()} {text}"
         system = self._system(provider)
         if not provider.is_local:
             from openjarvis.engine import cloud
@@ -675,11 +694,12 @@ class Brain:
         self._select()  # a rested higher-priority provider takes back over
         started_on = self.current
         notes = []
+        _DONE.clear()
         while True:
             provider = self.current
             model = provider.model
             try:
-                reply = self._ask_once(provider, text)
+                reply = self._ask_once(provider, _with_done(text))
                 provider.busy_strikes.pop(model, None)
                 if not provider.is_local:
                     note_gemini_use()

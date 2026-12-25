@@ -76,6 +76,10 @@ _SYNONYMS = {
     "read_aloud": "read aloud",
     "start_recording": "record recording lecture",
     "search_my_stuff": "notes journal search my stuff remember did i",
+    "look_through_webcam": "webcam camera holding hold showing look label plant wearing",
+    "learn_my_face": "learn face recognise recognize webcam camera",
+    "forget_my_face": "forget face delete webcam",
+    "sentinel": "sentinel security alarm intruder me webcam camera pause guard incident",
 }
 
 _STOP = set("""a an the and or but if to of in on at for with from by about into over after before is are was

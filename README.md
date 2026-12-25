@@ -31,7 +31,7 @@
 - [Status](#-status)
 - [Version History](#-version-history)
 
-**Current version: v1.15.0**
+**Current version: v1.16.0**
 
 ---
 
@@ -129,11 +129,11 @@ Click any ▶ line to expand the details.
 
 > *"सेबास, आज मेरा एजेंडा क्या है?"* · *"સેબાસ, આજે મારા કામ શું છે?"* · *"Sebas, what's on my agenda?"*
 
-- **Speak any of the three**; he detects which, per sentence, and **replies in the same language and script** (Hinglish in Latin letters gets English).
+- **He speaks the language you choose, and only switches when you say so**: *"speak Hindi"*, *"switch to English"*, *"हिंदी में बोलो"*, *"ગુજરાતીમાં વાત કરો"*. Your speech is then read in that language (no guessing per sentence, which used to take English for Hindi now and then) and he replies in it. The choice is kept across restarts (`~/.openjarvis/sebas/language.json`); English by default.
 - **He says when he switches**: *"भाषा बदलकर हिंदी कर रहा हूँ, साहब।"*, *"ભાષા બદલીને ગુજરાતી કરી રહ્યો છું, સાહેબ."*, *"Switching back to English, sir."*
 - **His voice per language**: English `bm_george`; Hindi Kokoro's `hm_omega`; Gujarati Meta's native MMS Gujarati voice. Each sentence is voiced by its script, so a Hindi reply with "GitHub" in it still sounds right.
 - **Yes and no in all three** for risky actions: *हाँ / हां जी / ठीक है / હા / બરાબર*, *नहीं / रहने दो / ના / નહીં*.
-- Also for **callers on a call** (he answers in their language) and **Discord voice notes**.
+- **Callers on a call** are still detected automatically, and he answers them in their language.
 
 <details>
 <summary><b>How it stays light</b>: Hindi/Gujarati models load only when you use them</summary>
@@ -496,9 +496,32 @@ Sebas's commentary is scripted for each moment (opening, good move, your point, 
 
 - **Seasons**: the ambient layer shows sakura in spring, fireflies on summer nights, falling leaves in autumn and snow in winter.
 
+### 👁️ Eyes: the webcam
+
+Teach him your face once: *"Sebas, learn my face"* (look at the camera and turn your head slowly for about 15 seconds). From then on he glances through the webcam every 5 seconds, opening it for about a second each time, so its light blinks rather than staying on.
+
+- **Knows when you are there**: no face and no keyboard or mouse for a minute, and you are away (looking down at your phone while typing is not leaving). He **locks down**: the microphone is muted (so the TV or a visitor cannot wake him), his window is minimised, he stops speaking mid-sentence, holds his announcements and skips the wellbeing nudges. Typed requests and the 🎙 button are refused (*"Sebas answers only his master"*) until he sees you. When he sees you again he unmutes and greets you, every time: *"Welcome back, sir. While you were away: your reminder to call the bank."* A microphone you muted yourself stays muted.
+- **A face he does not know** locks him down the same way, at once, even with the sentinel off: he does not answer, speak to or listen to anyone but you. Your face ends it.
+- **Show him things**: hold something up and ask *"Sebas, what's this?"*, *"read this label"*, *"is this the right charger?"*. One photo goes to Gemini, only then.
+- **The security sentinel**: if a face he does not know is at the laptop, or the keyboard and mouse are in use while he cannot see you (two glances in a row, in good light), he starts an incident in a private **`#sentinel`** channel on Discord:
+  - a webcam photo and the reason, at once;
+  - then, live, every program and window they switch to, files opened (from Windows' Recent list), created, changed, moved or deleted in your Desktop, Documents, Downloads, Pictures, Videos and Music (OneDrive ones too), a **screenshot every minute** and a **webcam photo every 3½ minutes**;
+  - it ends when he sees you again, with a summary posted and told to you on your return. If the alarm was you, *"Sebas, it's me"* ends it.
+- **Two questions in `#sentinel`**, asked every time (even when the face cannot be seen): ***Do you know who this is?*** (reply with a name such as *Dad*, *no*, or *me*) and then ***Shall I log them?*** (*yes* / *no*). Logged people are kept as face numbers in `~/.openjarvis/sebas/people.npz`; if their face has not been seen clearly yet, he logs them as soon as it is.
+  - A logged person who sits down again sets off no alarm: one quiet line (*"🙂 Dad is at the laptop"*), and he still answers nobody but you. You hear *"Dad used the laptop while you were away"* on your return.
+  - Someone you logged without knowing them (*"Unknown person (25 Dec 14:10)"*) still raises the alarm, now with *"I have seen this person before"*.
+  - *me* (in a mask, a helmet, a scarf) adds those views to your face, so he knows you like that next time. *stop* ends the live feed.
+  - *"Sebas, who have you logged?"*, *"forget Dad"*.
+- **Nothing is kept on the laptop**: the pictures are sent to Discord from memory and never written to disk. The log (`~/.openjarvis/sebas/sentinel.log`) is text only: when it started, what was seen, how it ended.
+- In the window, the stage notes show **Eyes ON / AWAY / GUARD** (in red ink while on guard) / LEARN / PAUSED.
+- He never opens the camera while another program is using it (Windows records this per app) or during a call. *"Sebas, pause the camera for an hour"* before a video call; *"forget my face"* deletes your face, and with it presence and the sentinel.
+- Every glance, and every decision (*now seeing you*, *the master has left*, *not glancing: another program is using the webcam*), is written to the log; *"Sebas, are you watching?"* tells you the last glance.
+- **Telling you from family**: a clear, front-on face must match you well (0.55; yours scores about 0.7–0.8), so a relative who looks like you is a stranger; only blurry or turned-away faces get the benefit of the doubt. Each glance's best match is in the log. *"Learn my face"* again (say, in evening light) adds views rather than replacing them.
+- In the dark nothing is concluded either way, so typing in a dark room is not an alarm. Faces too small to judge, and faces he is unsure of, are ignored too.
+
 ### 📱 Discord, from your phone
 
-- A private bot in your own server that sets itself up: a *Sebas* category visible only to you, with `#sebas`, `#alerts`, `#briefings`, `#ledger`, a live `#status`, and a read-only `#commands` guide he keeps current.
+- A private bot in your own server that sets itself up: a *Sebas* category visible only to you, with `#sebas`, `#alerts`, `#briefings`, `#ledger`, a live `#status`, a read-only `#commands` guide he keeps current, and `#sentinel` for the security sentinel.
 - Chat with him in `#sebas`. Alerts and briefings are always logged there, and spoken aloud only when you're at the laptop. When you're away, the evening check-in happens on Discord.
 - Laptop actions asked for from Discord never run until you reply **yes**, and he won't be sent to sleep from there (nothing could wake him again).
 
@@ -580,7 +603,7 @@ Works with WhatsApp Desktop, Instagram or Meet in the browser, Discord, and phon
 <details>
 <summary><b>Quick replies</b>: smart thinking, fewer tools, instant answers</summary>
 
-- **Smart thinking**: everyday requests are sent with *minimal* thinking, and requests with several steps or real reasoning (*"prepare me for the exam"*, *"…and then…"*, *"why is my build failing"*, *"compare"*, *"draft"*, standing orders, anything over 28 words) with *low*. Setting `SEBAS_GEMINI_THINKING` to a level uses it for everything.
+- **Smart thinking**: everyday requests are sent with *minimal* thinking (a model that refuses *minimal*, as some Gemini 3 models do, is asked again at *low* straight away and remembered), and requests with several steps or real reasoning (*"prepare me for the exam"*, *"…and then…"*, *"why is my build failing"*, *"compare"*, *"draft"*, standing orders, anything over 28 words) with *low*. Setting `SEBAS_GEMINI_THINKING` to a level uses it for everything.
 - **Fewer tools**: every request used to carry all ~90 tool descriptions (~39,000 characters). Now each carries a small core (search, memory, "this", reminders, tasks, errands), the tools used in the last two requests, and the best matches for the words you used: 7–16 tools, 12–28% of the old size. If none fits, Gemini asks for the full list (`more_tools`) and gets it for the rest of that request, so a missing tool costs a round trip, never a wrong *"I cannot do that"*.
 - **Instant answers** for the time, date, battery, volume, music, agenda and spending skip Gemini entirely (see *Talking to him*).
 - Measured on three everyday questions, the first words arrived after **2.2 s on average instead of 4.7 s** (5.9 / 4.4 / 3.7 s before, 2.6 / 3.1 / 1.0 s after), and fewer tokens of the free quota are spent.
@@ -617,6 +640,7 @@ The order: **Gemini key 1 → Gemini key 2 → a local model.**
 | Music | `media_control` (any player), `spotify` (open, resume, search) | Media keys |
 | System | `set_radio` (Wi-Fi, Bluetooth), `set_brightness`, `set_theme` (dark/light) | Minor settings only, no admin |
 | Screen & files | `look_at_screen`, `whats_in_front`, `clipboard`, `tidy_downloads`, `undo_tidy` | Screenshot only on request; tidy only after a yes |
+| Eyes | `look_through_webcam`, `learn_my_face`, `forget_my_face`, `sentinel` | One webcam photo to Gemini only on *"what's this?"*; your face kept as numbers; from Discord the webcam needs a yes |
 | Reading & notes | `read_aloud`, `stop_reading`, `start_recording`, `stop_recording` | Notes saved to *Documents › Sebas Notes* |
 | Web | `web_search` (DuckDuckGo), `web_read` | Read-only |
 | Anime | `anime_airing`, `anime_list`, `anime_progress`, `release_radar`, `anime_suggest` | Updates only your AniList list |
@@ -650,6 +674,7 @@ sebas/
     ├── sebas_brain.py               # Gemini Flash (key 1, 2) → Flash-Lite (key 1, 2) → local
     ├── sebas_quick.py               # Instant answers (time, battery, volume, music…) without Gemini
     ├── sebas_toolpick.py            # Sends Gemini only the tools a request needs
+    ├── sebas_eyes.py                # The webcam: presence, face recognition, the security sentinel
     ├── sebas_eggs.py                # Anime Easter eggs (matched locally)
     ├── sebas_games.py               # "Sebas, let's play pong" (matched locally)
     ├── sebas_tests/                 # Offline tests: run.bat --selftest
@@ -663,7 +688,7 @@ sebas/
     ├── sebas_calls.py               # Sebas on your calls: commands, rules, summary, Ctrl+Alt+C
     ├── sebas_bootstrap.py           # Loads .env; one-request API check
     ├── requirements_voice.txt       # Voice pipeline packages
-    ├── requirements_tools.txt       # Tool packages (boto3, pycaw)
+    ├── requirements_tools.txt       # Tool packages (boto3, pycaw, OpenCV, watchdog…)
     ├── requirements_ui.txt          # Interface package (pywebview)
     ├── ui/                          # index.html, style.css + ink.css (the Ink & Paper look), app.js, butler.js (the portrait), games.js, fonts/
     ├── sebas_cursor.py              # The glove: a click-through pen-and-ink pointer drawn over the screen
@@ -702,6 +727,7 @@ sebas/
         ├── desk.py                  # Desk hands: dictation, window arrangement, closing, shortcuts
         ├── mouse.py                 # The glove: find on screen, point, click after a yes, scroll
         ├── context.py               # What "this" means: the program in front and the selected text
+        ├── eyes.py                  # "What's this?" through the webcam, learn/forget my face, "it's me"
         └── memory.py                # remember / forget (MEMORY.md)
 ```
 
@@ -768,6 +794,10 @@ Then fill in `.env`. **Nothing is strictly required**: without `GEMINI_API_KEY` 
 | `SEBAS_WHISPER_THREADS` | Listening | CPU threads for Whisper (default 4; more was slower on this laptop) |
 | `SEBAS_PAUSE_SECONDS`, `SEBAS_MAX_SPEECH_SECONDS` | Listening | Pause that ends a sentence (default 1.2) and the longest request (default 25) |
 | `SEBAS_LANGUAGE_IDLE_MINUTES` | Hindi, Gujarati | Unload their speech model and the Gujarati voice after this many minutes without them (default 10) |
+| `SEBAS_EYES` | Eyes | `0` turns the webcam off entirely (default on, once your face is learnt) |
+| `SEBAS_EYES_SECONDS` / `SEBAS_AWAY_SECONDS` | Eyes | Seconds between glances (default 5) / unseen this long means away (default 60) |
+| `SEBAS_SENTINEL` | Eyes | `0` keeps presence but no security alarms |
+| `SEBAS_SENTINEL_SCREEN_SECONDS` / `SEBAS_SENTINEL_PHOTO_SECONDS` | Eyes | During an incident, a screenshot (default 60) and a webcam photo (default 210) this often |
 | `SEBAS_REST_MINUTES` | Memory | With nothing said to him for this long, the request speech model and the voice rest (~570 MB freed) and reload as you start speaking (default 30, `0` keeps them loaded) |
 | `SEBAS_HINDI_VOICE` | Hindi speech | `hm_omega` (default), `hm_psi`, `hf_alpha`, `hf_beta` |
 | `SEBAS_GUJARATI_VOICE` | Gujarati speech | MMS Gujarati (default), or `kokoro` for the Hindi voice |
@@ -886,7 +916,7 @@ Or type in the Service Bell, click a quick action, or ring the bell and just spe
 
 - **API check** (one request): `.venv\Scripts\python.exe sebas_bootstrap.py`
 - **Logs:** warnings and Sebas's own activity are kept in `~/.openjarvis/sebas/logs/sebas.log` (three rotating files of 1 MB), so you can look after the window has closed.
-- **Offline tests:** `run.bat --selftest` runs 251 tests in about 30 seconds.
+- **Offline tests:** `run.bat --selftest` runs 291 tests in about 30 seconds.
 
 <details>
 <summary><b>What the 213 offline tests cover</b></summary>
@@ -956,6 +986,7 @@ The model, persona and enabled tools live in [`sebas_main/configs/sebas/config.t
 | What | Where it goes |
 |---|---|
 | **Audio** | **Never leaves the laptop.** Listening, name detection, speech synthesis and lecture transcription run locally on the CPU. |
+| **Webcam** | Frames are read **on the laptop** and dropped. Your face is kept as numbers (no photo) in `~/.openjarvis/sebas/face.npz`. A photo goes to Gemini only on *"what's this?"*; sentinel photos and screenshots go only to your own private `#sentinel` channel, sent from memory and never saved. |
 | **Screenshots, lecture transcripts** | Sent to Gemini **only when you ask** (*"what's on my screen?"*, *"stop recording"* for the summary). |
 | **Your requests** | When Gemini is in use, the transcribed text of what you say *after* "Sebas", and the results of the tools Sebas uses, are sent to Google's Gemini API to compose the reply. On Gemini's free tier, Google may use that data to improve its products. On the local model, nothing leaves the laptop except the tools' own API calls. |
 | **Secrets** | Stay in `sebas_main/.env`, which git ignores. |
@@ -1023,7 +1054,8 @@ Every commit gets a version, and each version is tagged in git (`git checkout v1
 
 | Version | Date | Commit | What changed |
 |---|---|---|---|
-| **v1.15.0** | 2026-12-25 | *next* | **Optimised**: smart thinking (minimal for everyday requests, low for multi-step); only the tools a request needs are sent, with `more_tools` as the fallback; instant local answers for time, date, battery, volume, music, agenda and spending; first words in 2.2 s instead of 4.7 s on average; voice and brain load side by side and the Gemini model list is kept for a day (brain ready in 0.8 s instead of 6.7 s); the speech model and voice rest after 30 quiet minutes (~570 MB) and reload as you speak; calm mode stills the interface while it is in the background; the activity ticker moved clear of the hint |
+| **v1.16.0** | 2026-12-25 | *next* | **Eyes**: the webcam glanced at every 5 s once your face is learnt (*"learn my face"*); away, the mic is muted and announcements held, then *"Welcome back, sir"* with what waited; *"what's this?"* through the webcam; the security sentinel: an unknown face, or the keyboard in use while you are unseen, posts a photo to a private `#sentinel` channel and then, live, windows, files, a screenshot a minute and a webcam photo every 3½ minutes, sent from memory and not kept; *"it's me"* ends it; Eyes ON/AWAY/GUARD in the window |
+| v1.15.0 | 2026-12-25 | *next* | **Optimised**: smart thinking (minimal for everyday requests, low for multi-step); only the tools a request needs are sent, with `more_tools` as the fallback; instant local answers for time, date, battery, volume, music, agenda and spending; first words in 2.2 s instead of 4.7 s on average; voice and brain load side by side and the Gemini model list is kept for a day (brain ready in 0.8 s instead of 6.7 s); the speech model and voice rest after 30 quiet minutes (~570 MB) and reload as you speak; calm mode stills the interface while it is in the background; the activity ticker moved clear of the hint |
 | v1.14.0 | 2026-12-25 | *next* | **Conversation**: interrupt him by voice (*"Sebas, stop"*, or a new request said over him) or with a click on his portrait / Esc, with his own echo ignored; replies streamed from Gemini so he starts speaking sooner; *"explain this"* / *"fix this error"* use the program in front and your selected text (`whats_in_front`) |
 | v1.13.4 | 2026-12-25 | `4aefae3` | Muted is now plain to see: a red inked ring and slash on the 🎙 button, a little red *muted* tag, a red placeholder in the box, a greyed bell and a flat ear meter |
 | v1.13.3 | 2026-12-25 | `25b6c6a` | Fix: the 🎙 mute button failed (`SebasApp` had no `set_muted`); a test now checks every call the window makes has a method behind it |

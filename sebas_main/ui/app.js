@@ -35,7 +35,7 @@ const TOOL_TEXT = {
   browse: "Stepping out to the browser", browsing: "Looking in on the browser",
   start_errand: "Setting out on an errand", errand: "Consulting the errand book",
   type_text: "Taking dictation", arrange_windows: "Arranging the desk", close_apps: "Closing up", press_keys: "Pressing the keys",
-  point_at: "Looking for it on the screen", whats_in_front: "Looking at what you have in front of you", click_on: "Reaching for the mouse", scroll_page: "Scrolling the page",
+  point_at: "Looking for it on the screen", whats_in_front: "Looking at what you have in front of you", look_through_webcam: "Looking through the webcam", learn_my_face: "Learning your face", forget_my_face: "Forgetting your face", sentinel: "Checking the sentinel", click_on: "Reaching for the mouse", scroll_page: "Scrolling the page",
 };
 
 /* ---------------- Sound (synthesised; no audio files) ---------------- */
@@ -369,6 +369,7 @@ function applySnapshot(s) {
   showErrand(s.errand);
   if (s.mode) setMode(s.mode, s.model);
   $("#tel-voice").textContent = !s.voice ? "OFF" : s.muted ? "MUTED" : "ON";
+  if (s.eyes) setEyes(s.eyes);
   if ("muted" in s) setMuted(s.muted);
   fillList("#reminders", s.reminders || [], "No engagements pending.", (r) => {
     const li = document.createElement("li"); li.append(r.text); const w = document.createElement("span"); w.className = "when"; w.textContent = relTime(r.due); li.appendChild(w); return li;
@@ -393,6 +394,16 @@ function applySnapshot(s) {
   if (s.call && typeof Calls !== "undefined") Calls.apply(s.call);
 }
 
+/* Eyes: ON (you are here), AWAY, GUARD (the sentinel), LEARN (no face yet), PAUSED, OFF */
+function setEyes(state) {
+  const el = $("#tel-eyes"); if (!el) return;
+  el.textContent = state; el.dataset.eyes = state;
+  el.title = { ON: "You are at the laptop", AWAY: "You are away: microphone muted, announcements held",
+    GUARD: "Someone else is at the laptop: posting to #sentinel", LEARN: "Say “Sebas, learn my face”",
+    PAUSED: "The webcam is paused", OFF: "The webcam is off" }[state] || "";
+  document.body.classList.toggle("guarding", state === "GUARD");
+}
+
 /* ---------------- Events from Python ---------------- */
 let askedAt = 0;
 window.Sebas = {
@@ -407,6 +418,7 @@ window.Sebas = {
       case "tool": toolEvent(evt); break;
       case "mic": live.mic = evt.level; break;
       case "muted": setMuted(evt.on); break;
+      case "eyes": setEyes(evt.state); break;
       case "speech": live.envelope = evt.envelope || []; live.envStep = evt.step || 0.04; live.envStart = performance.now(); break;
       case "mode": setMode(evt.mode, evt.model); break;
       case "notice": addEntry("notice", evt.text); break;

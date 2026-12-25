@@ -402,6 +402,12 @@ def _convert_tools_to_anthropic(
 
 
 _THINKING_BUDGETS = {"minimal": 0, "low": 512, "medium": 2048, "high": -1}
+# Models that refused thinking level MINIMAL this session (some Gemini 3 models do): they get LOW
+_NO_MINIMAL: set[str] = set()
+
+
+def _minimal_refused(exc: BaseException) -> bool:
+    return "MINIMAL is not supported" in str(exc)
 
 
 def _google_thinking_config(model: str, genai_types: Any) -> Any:
@@ -419,6 +425,8 @@ def _google_thinking_config(model: str, genai_types: Any) -> Any:
     if level not in _THINKING_BUDGETS:
         return None
     name = model.lower()
+    if level == "minimal" and name in _NO_MINIMAL:
+        level = "low"
     if name.startswith("gemini-3"):
         return genai_types.ThinkingConfig(thinking_level=level.upper())
     if name.startswith("gemini-2.5"):
@@ -1013,13 +1021,23 @@ class CloudEngine(InferenceEngine):
 
         t0 = time.monotonic()
         sink = getattr(STREAM_SINK, "fn", None)
-        if sink is not None:
-            return self._generate_google_streamed(model, contents, config, sink, t0)
-        resp = self._google_client.models.generate_content(
-            model=model,
-            contents=contents,
-            config=config,
-        )
+        for attempt in (1, 2):
+            try:
+                if sink is not None:
+                    return self._generate_google_streamed(model, contents, config, sink, t0)
+                resp = self._google_client.models.generate_content(
+                    model=model,
+                    contents=contents,
+                    config=config,
+                )
+                break
+            except Exception as exc:
+                # Sebas: a model that will not think "minimal" is asked again at "low", and remembered
+                if attempt == 2 or not _minimal_refused(exc):
+                    raise
+                logger.info("%s refuses thinking level MINIMAL; using LOW for it", model)
+                _NO_MINIMAL.add(model.lower())
+                config.thinking_config = _google_thinking_config(model, genai_types)
         elapsed = time.monotonic() - t0
 
         # Extract text and function_call parts from response

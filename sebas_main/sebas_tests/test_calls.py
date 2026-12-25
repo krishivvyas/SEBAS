@@ -202,7 +202,7 @@ class _Ears:
     def __init__(self, script):
         self.script = list(script)
 
-    def transcribe(self, _pcm):
+    def transcribe(self, _pcm, **_kw):
         return self.script.pop(0) if self.script else ""
 
 

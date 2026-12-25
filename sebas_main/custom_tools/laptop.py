@@ -155,31 +155,67 @@ _STEP_ACTIONS: dict[str, Callable[[str], str]] = {
 }
 
 
+def _words(text: str) -> set[str]:
+    import re
+
+    return {w for w in re.findall(r"[a-z0-9]+", (text or "").lower()) if len(w) > 1}
+
+
+def same_thing(said: str, key: str, target: Any = "") -> bool:
+    """Does what the user said name this entry? ("task manager" is not "calculator";
+    "calc", "explorer", "the file explorer" are fine.)"""
+    stem = Path(str(target)).stem.lower() if target else ""
+    names = _words(key) | ({stem} if stem else set())
+    heard = _words(said)
+    if not heard:
+        return True
+    squashed_said, squashed_key = "".join(sorted(heard)), "".join(_words(key))
+    for h in heard:
+        for n in names:
+            if h == n or (len(h) >= 4 and n.startswith(h)) or (len(n) >= 4 and h.startswith(n)):
+                return True
+    return squashed_key in "".join(_words(said)) or squashed_said == squashed_key
+
+
 class _ChoiceTool(SebasTool):
     section: str = ""
     argument: str = "name"
     argument_description: str = ""
     action: Callable[[str], str]
+    checks_said: bool = False  # the model must also pass what the user called it, and it must match
 
     def parameter_schema(self) -> dict[str, Any]:
-        return {
-            "type": "object",
-            "properties": {
-                self.argument: _choice_param(self.section, self.argument_description)
-            },
-            "required": [self.argument],
-        }
+        properties = {self.argument: _choice_param(self.section, self.argument_description)}
+        required = [self.argument]
+        if self.checks_said:
+            properties["said"] = {"type": "string", "description": (
+                "What the user called it, in their own words, in English (e.g. 'task manager'). "
+                "If that is not one of the choices, do not call this tool: tell the user it is not on the "
+                "approved list in laptop.toml.")}
+            required.append("said")
+        return {"type": "object", "properties": properties, "required": required}
 
     def run(self, **params: Any) -> str:
-        return type(self).action(params.get(self.argument, ""))
+        chosen, said = params.get(self.argument, ""), (params.get("said") or "").strip()
+        if self.checks_said and said:
+            entries = _section(self.section)
+            key = next((k for k in entries if k.lower() == (chosen or "").strip().lower()), None)
+            if key is not None and not same_thing(said, key, entries[key]):
+                options = ", ".join(sorted(entries))
+                raise ToolError(
+                    f"'{said}' is not on the approved [{self.section}] list in laptop.toml, so nothing was opened "
+                    f"(not {key} instead). Approved: {options}. Tell the user, and that he can add it to laptop.toml.")
+        return type(self).action(chosen)
 
 
 @ToolRegistry.register("open_app")
 class OpenAppTool(_ChoiceTool):
     name = "open_app"
     acts_on_laptop = True
-    description = "Open an application from the user's approved list."
+    description = ("Open an application from the user's approved list. Only those can be opened: if he names "
+                   "one that is not in the list, never open a different one; say it is not on the approved list.")
     section = "apps"
+    checks_said = True
     argument_description = "Name of the application."
     action = staticmethod(_open_app)
 
@@ -188,8 +224,10 @@ class OpenAppTool(_ChoiceTool):
 class OpenWebsiteTool(_ChoiceTool):
     name = "open_website"
     acts_on_laptop = True
-    description = "Open a website from the user's approved list in the default browser."
+    description = ("Open a website from the user's approved list in the default browser. If he names one that "
+                   "is not in the list, never open a different one (use web_search or browse for other sites).")
     section = "websites"
+    checks_said = True
     argument_description = "Name of the website."
     action = staticmethod(_open_website)
 

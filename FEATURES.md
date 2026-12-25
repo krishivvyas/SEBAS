@@ -31,8 +31,8 @@ Any request you speak goes through 🧠, except the ones in [Answered on the lap
 
 | Feature | Say | Model |
 |---|---|---|
-| Speak Hindi or Gujarati | *"सेबास, आज मेरा एजेंडा क्या है?"*, *"સેબાસ, આજે મારા કામ શું છે?"* | ⚙️ to detect the language (local Whisper); 🧠 for the reply, in the same language |
-| Language switch notice | Automatic: *"Switching back to English, sir."* | ⚙️ |
+| Choose the language | *"Speak Hindi"*, *"switch to English"*, *"हिंदी में बोलो"*, *"ગુજરાતીમાં વાત કરો"*: kept until you change it, never switched by itself | ⚙️ (no model) |
+| Speak Hindi or Gujarati | *"सेबास, आज मेरा एजेंडा क्या है?"* once that language is chosen | ⚙️ local Whisper; 🧠 for the reply |
 | Hindi and Gujarati voices | Automatic, per sentence | ⚙️ (Kokoro Hindi, MMS Gujarati, on the laptop) |
 | Yes / no in Hindi and Gujarati | *"हाँ"*, *"ठीक है"*, *"હા"*, *"नहीं"*, *"ના"* | ⚙️ |
 
@@ -158,6 +158,20 @@ Any request you speak goes through 🧠, except the ones in [Answered on the lap
 | Captions | *"Captions on"* | ⚙️ (local Whisper) |
 | Take the call back | *"Step back"* or Ctrl+Alt+C | ⚙️ |
 
+## Eyes (the webcam)
+
+| Feature | Say | Model |
+|---|---|---|
+| Learn your face | *"Sebas, learn my face"* (look at the camera ~15 s) | 🧠 to understand the request; ⚙️ the face itself (OpenCV, on the laptop) |
+| Knows you are there | Automatic: away after a minute with no face and no keyboard/mouse: mic muted, window minimised, typed requests refused, announcements held; *"Welcome back, sir"* on return | ⚙️ |
+| Won't answer strangers | Automatic: a face he does not know locks him down the same way until he sees you | ⚙️ |
+| Show him things | *"What's this?"*, *"read this label"* | 🧠 + 🧠×1 (Gemini reads one webcam photo) |
+| Security sentinel | Automatic: an unknown face, or the keyboard in use while you are unseen; photo + live feed in `#sentinel` | ⚙️ (posted to Discord, nothing kept on the laptop) |
+| Who is this? Shall I log them? | Reply in `#sentinel`: a name / *no* / *me*, then *yes* / *no*; *stop* ends the feed | ⚙️ (no model) |
+| Logged people | Automatic: no alarm, one quiet line; *"who have you logged?"*, *"forget Dad"* | ⚙️ / 🧠 |
+| End a false alarm | *"Sebas, it's me"* | 🧠 |
+| Pause / forget | *"Pause the camera for an hour"*, *"forget my face"* | 🧠 |
+
 ## Discord
 
 | Feature | Say | Model |
@@ -186,10 +200,11 @@ These are recognised on the laptop and answered instantly, with no Gemini reques
 
 ## Which version added what
 
-Current version: **v1.15.0**. A short list of every version is in [VERSIONS.md](VERSIONS.md); the full history, with commits, is in the [README](README.md#️-version-history).
+Current version: **v1.16.0**. A short list of every version is in [VERSIONS.md](VERSIONS.md); the full history, with commits, is in the [README](README.md#️-version-history).
 
 | Version | Features added |
 |---|---|
+| v1.16.0 | Eyes: knows your face, mutes and holds announcements while you are away, "what's this?" through the webcam, the security sentinel with a live `#sentinel` channel |
 | v1.15.0 | Faster and lighter: smart thinking, only the tools a request needs, instant local answers, quicker start-up, models rest when idle, calm interface in the background |
 | v1.14.0 | Interrupt him ("Sebas, stop", or click his portrait); replies spoken as they stream in; "explain this" knows what is in front |
 | v1.13.4 | Muted is shown clearly: red button, a *muted* tag, red placeholder |

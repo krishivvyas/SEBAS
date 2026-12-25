@@ -480,7 +480,7 @@ class CallDesk:
                     self.captions(False)
                 continue
             try:
-                text = self._ears_for_calls().transcribe(pcm)
+                text = self._ears_for_calls().transcribe(pcm, auto=True)  # callers: any of the three
             except Exception:
                 logger.exception("Call: could not transcribe")
                 continue
@@ -492,7 +492,7 @@ class CallDesk:
                 continue
             self.lines.append(("caller", text))
             while not self._heard.empty():  # they kept talking while he listened
-                more = self._ears_for_calls().transcribe(self._heard.get())
+                more = self._ears_for_calls().transcribe(self._heard.get(), auto=True)
                 if not is_phantom(more):
                     emit("call_line", who="caller", text=more)
                     self.lines.append(("caller", more))

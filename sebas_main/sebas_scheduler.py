@@ -296,8 +296,11 @@ class Scheduler:
             self._say("Sir, a little news from your watchlist: " + "; ".join(news[:4]) + ".")
 
     def _wellbeing(self, now: datetime) -> None:
+        import sebas_eyes
         from custom_tools.wellbeing import WELLBEING
 
+        if sebas_eyes.away():  # nobody to nudge: he waits for you to come back
+            return
         for nudge in WELLBEING.tick():
             emit("wellbeing", nudge=nudge.kind, line=nudge.line)  # the card on the interface
             if nudge.spoken:
