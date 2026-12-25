@@ -31,7 +31,7 @@
 - [Status](#-status)
 - [Version History](#-version-history)
 
-**Current version: v1.13.2**
+**Current version: v1.13.3**
 
 ---
 
@@ -873,7 +873,7 @@ Or type in the Service Bell, click a quick action, or ring the bell and just spe
 
 - **API check** (one request): `.venv\Scripts\python.exe sebas_bootstrap.py`
 - **Logs:** warnings and Sebas's own activity are kept in `~/.openjarvis/sebas/logs/sebas.log` (three rotating files of 1 MB), so you can look after the window has closed.
-- **Offline tests:** `run.bat --selftest` runs 220 tests in about 30 seconds.
+- **Offline tests:** `run.bat --selftest` runs 222 tests in about 30 seconds.
 
 <details>
 <summary><b>What the 213 offline tests cover</b></summary>
@@ -1010,7 +1010,8 @@ Every commit gets a version, and each version is tagged in git (`git checkout v1
 
 | Version | Date | Commit | What changed |
 |---|---|---|---|
-| v1.13.2 | 2026-12-25 | *next* | README pictures redrawn for Ink & Paper (interface, moods, glove, Games Room, Discord avatar); interface section and folder layout brought up to date |
+| v1.13.3 | 2026-12-25 | *next* | Fix: the 🎙 mute button failed (`SebasApp` had no `set_muted`); a test now checks every call the window makes has a method behind it |
+| v1.13.2 | 2026-12-25 | `f221ef8` | README pictures redrawn for Ink & Paper (interface, moods, glove, Games Room, Discord avatar); interface section and folder layout brought up to date |
 | v1.13.1 | 2026-12-24 | `5fba759` | Commit hashes for v1.12.0 and v1.13.0; tags v1.11.0 to v1.13.0 added |
 | **v1.13.0** | 2026-12-24 | `2d1fab9` | **Sebas's glove**: *"click Save"* finds it on the screen (Gemini), points a pen-and-ink glove at it and clicks only after your yes (voice, or the card's buttons); *"where is ..."* points without clicking; *"scroll down"*. **Wider keyboard**: formatting, tabs, window snapping, media keys; still nothing that closes, locks, deletes or opens a system menu. Fix: bringing a window to the front no longer taps Alt |
 | **v1.12.0** | 2026-12-24 | `86b61ad` | **Ink & Paper**: the whole interface redrawn as a sketchbook, and an animated pen-and-ink portrait of Sebas |

@@ -2,11 +2,15 @@
 
 Every version of Sebas, newest first. **v1.N.0** adds features; **v1.N.x** is documentation, fixes and small changes. Full details are in the [README](README.md#️-version-history) and [FEATURES.md](FEATURES.md).
 
-**Current version: v1.13.2**
+**Current version: v1.13.3**
 
 ---
 
-### v1.13.2 · 2026-12-25
+### v1.13.3 · 2026-12-25
+- Fix: the 🎙 mute button raised an error (the window asked `SebasApp.set_muted`, which did not exist); muting and unmuting work, and the button shows the right state after a reload.
+- New test: every call the window makes reaches a real method.
+
+### v1.13.2 · 2026-12-25 · `f221ef8`
 - README pictures redrawn in the Ink & Paper style: the interface, Sebas's five moods, the glove asking before a click, the Games Room, and the Discord bot picture.
 - Interface section now covers the "A word, sir" cards, Pomodoro and Calls panels and the Games Room; folder layout lists `ink.css`, `butler.js`, `mouse.py`, `sebas_cursor.py`.
 

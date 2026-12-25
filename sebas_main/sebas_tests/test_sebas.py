@@ -199,5 +199,35 @@ class Safety(unittest.TestCase):
         self.assertRegex(ignore, r"(?m)^\.env\b")
 
 
+class WindowBridge(unittest.TestCase):
+    """Every call the page makes through window.pywebview.api must reach a real method."""
+
+    def test_every_bridge_call_has_a_method_behind_it(self):
+        import ast
+
+        tree = ast.parse((ROOT / "ui_app.py").read_text(encoding="utf-8"))
+        app = next(n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == "SebasApp")
+        api = next(n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == "Api")
+        defined = {f.name for f in app.body if isinstance(f, ast.FunctionDef)}
+        called = {node.func.attr for node in ast.walk(api)
+                  if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)
+                  and isinstance(node.func.value, ast.Attribute) and node.func.value.attr == "_app"}
+        self.assertEqual(called - defined, set())
+
+    def test_the_mute_button(self):
+        import ui_app
+        from voice_pipeline import name_listener
+
+        app = ui_app.SebasApp.__new__(ui_app.SebasApp)
+        app.voice, app.listener = True, object()
+        with mock.patch.object(name_listener, "emit", lambda *a, **k: None), mock.patch.object(ui_app, "emit", lambda *a, **k: None):
+            self.assertTrue(ui_app.Api(app).set_muted(True))
+            self.assertTrue(name_listener.is_muted())
+            self.assertFalse(ui_app.Api(app).set_muted(False))
+            app.voice = False
+            self.assertFalse(ui_app.Api(app).set_muted(True))  # text mode: no microphone to mute
+            self.assertFalse(name_listener.is_muted())
+
+
 if __name__ == "__main__":
     unittest.main()

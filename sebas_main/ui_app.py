@@ -212,6 +212,16 @@ class SebasApp:
         self.listener.push_to_talk()
         return True
 
+    def set_muted(self, on: bool) -> bool:
+        """The 🎙 button: while muted Sebas hears nothing, not even his name. Returns the new state."""
+        from voice_pipeline.name_listener import is_muted, set_muted
+
+        if self.listener is None or not self.voice:
+            emit("notice", text="The microphone is not available in this mode.")
+            return False
+        set_muted(bool(on))
+        return is_muted()
+
     def snapshot(self) -> dict[str, Any]:
         from custom_tools import browser, coding, errands, household, laptop, memory, standing, study, wellbeing
         from custom_tools.household import describe_due
@@ -233,12 +243,21 @@ class SebasApp:
             "spent_month": household.expense_totals("month")[0],
             "spent_today": household.expense_totals("today")[0],
             "voice": bool(self.voice and self.listener is not None),
+            "muted": _muted(),
             "study": study.snapshot(),
             "wellbeing": wellbeing.WELLBEING.status(),
             "errand": errands.snapshot(),
             "standing": [row for row in (coding.snapshot(), coding.review_snapshot(), browser.snapshot()) if row] + standing.snapshot()[:8],
             "call": _call_status(),
         }
+
+
+def _muted() -> bool:
+    try:
+        from voice_pipeline.name_listener import is_muted
+    except Exception:  # voice packages not installed (text mode)
+        return False
+    return is_muted()
 
 
 def _call_status() -> dict[str, Any]:
