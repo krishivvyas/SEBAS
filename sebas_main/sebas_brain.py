@@ -84,7 +84,39 @@ def choose_lite_models(api_key: str) -> list[str]:
     return _stable_flash_models(api_key, lite=True)[:_LITE_LADDER_SIZE]
 
 
+_MODEL_CACHE_SECONDS = 24 * 3600
+
+
+def _model_cache_path():
+    from openjarvis.core.paths import get_data_dir
+
+    return get_data_dir() / "sebas" / "gemini_models.json"
+
+
 def _stable_flash_models(api_key: str, lite: bool = False) -> list[str]:
+    """The key's Flash (or Flash-Lite) models, newest first. Google's list changes a
+    few times a year, so it is kept for a day: start-up skips ~2 s of network per key."""
+    slot = hashlib.sha256(api_key.encode()).hexdigest()[:12] + (":lite" if lite else ":flash")
+    path = _model_cache_path()
+    try:
+        cache = json.loads(path.read_text("utf-8"))
+    except (OSError, ValueError):
+        cache = {}
+    hit = cache.get(slot)
+    if hit and time.time() - hit.get("at", 0) < _MODEL_CACHE_SECONDS and hit.get("models"):
+        return list(hit["models"])
+    models = _list_flash_models(api_key, lite)
+    if models:
+        cache[slot] = {"at": time.time(), "models": models}
+        try:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(json.dumps(cache, indent=1), "utf-8")
+        except OSError:
+            pass
+    return models
+
+
+def _list_flash_models(api_key: str, lite: bool = False) -> list[str]:
     try:
         from google import genai
 
@@ -281,6 +313,37 @@ def local_model_failed(exc: BaseException) -> bool:
 # The chain
 # ---------------------------------------------------------------------------
 
+_DEEP_WORDS = re.compile(
+    r"\b(then|after that|afterwards|prepare|plan|planning|errand|steps?|compare|comparison|analy[sz]e|"
+    r"debug|why|research|organi[sz]e|review|write|draft|essay|strategy|pros and cons)\b", re.IGNORECASE)
+
+
+def thinking_for(text: str) -> str:
+    """How hard Gemini should think: "minimal" for everyday requests (first words in about
+    a second instead of four, measured), "low" for multi-step or reasoning work: several
+    steps, planning, comparing, debugging, writing, and standing orders run unattended."""
+    text = re.sub(r"^\(Written to you on Discord[^)]*\)\s*", "", text or "").strip()
+    if text.startswith("[") or len(text.split()) > 28 or _DEEP_WORDS.search(text):
+        return "low"
+    return "minimal"
+
+
+def _in_front() -> str:
+    """" [In front: Code - app.js]": the program the user is working in, so "this" has a meaning.
+    Sebas's own window is skipped (the user may have just typed into it)."""
+    try:
+        from custom_tools import desk
+
+        for window in desk.list_windows():
+            if not desk._own(window["hwnd"]):
+                title = (window.get("title") or "")[:90]
+                app = window.get("app") or ""
+                return f" [In front: {app} - {title}]" if app else f" [In front: {title}]"
+    except Exception:
+        pass
+    return ""
+
+
 @dataclass
 class Provider:
     label: str              # shown to the user: "Gemini key 1", "Gemini key 1 (lite)", "local"
@@ -330,6 +393,9 @@ class Brain:
     moves down the provider chain when a provider runs dry."""
 
     def __init__(self) -> None:
+        self._on_text = None
+        self._fed = False
+        self.stream_broken = False
         import custom_tools  # noqa: F401  (registers Sebas's tools)
 
         self._history: list = []
@@ -478,6 +544,9 @@ class Brain:
         cls._forwarded_buses.add(id(system.bus))
 
         def started(event) -> None:
+            import sebas_toolpick
+
+            sebas_toolpick.note_used(event.data.get("tool", ""))
             emit("tool", phase="start", tool=event.data.get("tool", ""))
 
         def finished(event) -> None:
@@ -527,26 +596,78 @@ class Brain:
         # The agent is named explicitly: otherwise OpenJarvis diverts anything
         # containing "good morning" to its separate morning_digest agent.
         # The model has no clock: give it one, so "by Friday" becomes a date.
-        stamped = f"[Now: {datetime.now().strftime('%A %d %B %Y, %I:%M %p')}] {text}"
-        result = self._system(provider).ask(stamped, agent="orchestrator", prior_messages=self._history)
+        stamped = f"[Now: {datetime.now().strftime('%A %d %B %Y, %I:%M %p')}]{_in_front()} {text}"
+        system = self._system(provider)
+        if not provider.is_local:
+            from openjarvis.engine import cloud
+
+            cloud.THINKING.level = thinking_for(text)
+        sink = self._on_text if not provider.is_local else None
+        if sink is not None:
+            from openjarvis.engine import cloud
+
+            cloud.STREAM_SINK.fn = sink
+        import sebas_toolpick
+        from openjarvis.agents import orchestrator
+
+        # only the tools this request needs, plus "more_tools" for the rest (sebas_toolpick.py)
+        orchestrator.TOOL_PICK.fn = lambda specs: sebas_toolpick.pick(stamped, specs)
+        orchestrator.TOOL_PICK.more = sebas_toolpick.more_tools_spec()
+        try:
+            result = system.ask(stamped, agent="orchestrator", prior_messages=self._history)
+        finally:
+            orchestrator.TOOL_PICK.fn = None
+            sebas_toolpick.end_request()
+            if sink is not None:
+                cloud.STREAM_SINK.fn = None
         if result.get("error"):
             raise RuntimeError(result["content"])
         return result["content"]
 
-    def ask(self, text: str) -> str:
+    def warm_up(self) -> None:
+        """Build the current model's system (tools, engine, client) before the first request."""
         with self._lock:
-            import sebas_actions
+            self._system(self.current)
 
-            # A parked risky action: only the user's own yes releases it (at the
-            # laptop or, since the bot serves him alone, on Discord).
-            settled = sebas_actions.answer(re.sub(r"^\(Written to you on Discord[^)]*\)\s*", "", text))
-            if settled is not None:
-                from openjarvis.core.types import Message, Role
+    def ask(self, text: str, on_text=None) -> str:
+        """The reply to ``text``. With ``on_text``, Gemini's reply is also passed to it
+        fragment by fragment as it is written (for speaking it sooner)."""
+        with self._lock:
+            self.stream_broken = False  # a streamed reply failed part-way and was asked again whole
+            self._fed = False
+            if on_text is not None:
+                def sink(fragment: str) -> None:
+                    self._fed = True
+                    on_text(fragment)
 
-                self._history += [Message(role=Role.USER, content=text), Message(role=Role.ASSISTANT, content=settled)]
-                del self._history[:-_MAX_HISTORY_MESSAGES]
-                return settled
-            return self._ask(text)
+                self._on_text = sink
+            try:
+                return self._ask_locked(text)
+            finally:
+                self._on_text = None
+
+    def _ask_locked(self, text: str) -> str:
+        import sebas_actions
+
+        # A parked risky action: only the user's own yes releases it (at the
+        # laptop or, since the bot serves him alone, on Discord).
+        settled = sebas_actions.answer(re.sub(r"^\(Written to you on Discord[^)]*\)\s*", "", text))
+        if settled is not None:
+            from openjarvis.core.types import Message, Role
+
+            self._history += [Message(role=Role.USER, content=text), Message(role=Role.ASSISTANT, content=settled)]
+            del self._history[:-_MAX_HISTORY_MESSAGES]
+            return settled
+        import sebas_quick
+
+        quick = sebas_quick.answer(text)  # "what time is it", "next song": no Gemini call at all
+        if quick is not None:
+            from openjarvis.core.types import Message, Role
+
+            self._history += [Message(role=Role.USER, content=text), Message(role=Role.ASSISTANT, content=quick)]
+            del self._history[:-_MAX_HISTORY_MESSAGES]
+            return quick
+        return self._ask(text)
 
     def _ask(self, text: str) -> str:
         from openjarvis.core.types import Message, Role
@@ -564,6 +685,8 @@ class Brain:
                     note_gemini_use()
                 break
             except Exception as exc:
+                if self._fed:  # part of this reply was already spoken: the retry is not streamed
+                    self.stream_broken, self._on_text, self._fed = True, None, False
                 if provider.is_local:
                     # Ollama could not run this model, usually for want of memory: try a smaller one
                     if local_model_failed(exc) and len([m for m in provider.models if provider.busy_until.get(m, 0) <= time.monotonic()]) > 1:

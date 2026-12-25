@@ -9,6 +9,7 @@ from custom_tools import (  # noqa: F401
     assist,
     browser,
     coding,
+    context,
     daylog,
     desk,
     devops_manager,

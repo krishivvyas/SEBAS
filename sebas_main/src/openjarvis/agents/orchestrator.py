@@ -13,6 +13,7 @@ Supports two modes:
 from __future__ import annotations
 
 import concurrent.futures
+import threading
 import json
 import logging
 import re
@@ -26,6 +27,13 @@ from openjarvis.engine._stubs import InferenceEngine
 from openjarvis.tools._stubs import BaseTool
 
 logger = logging.getLogger(__name__)
+
+
+# Sebas: when TOOL_PICK.fn is set (a callable taking the OpenAI tool specs and
+# returning the names to send), each request offers only those tools plus
+# TOOL_PICK.more (a "more_tools" spec). Calling more_tools sends every tool for
+# the rest of the request. See sebas_toolpick.py.
+TOOL_PICK = threading.local()
 
 
 @AgentRegistry.register("orchestrator")
@@ -360,6 +368,18 @@ class OrchestratorAgent(ToolUsingAgent):
         # Get OpenAI-format tool definitions
         openai_tools = self._executor.get_openai_tools() if self._tools else []
 
+        # Sebas: only the tools this request needs (TOOL_PICK, above)
+        picked, expanded, more_spec = None, True, None
+        pick_fn = getattr(TOOL_PICK, "fn", None)
+        if pick_fn is not None and openai_tools:
+            try:
+                picked = set(pick_fn(openai_tools))
+                more_spec = TOOL_PICK.more
+                expanded = False
+            except Exception:
+                logger.exception("Tool picking failed; sending every tool")
+                picked = None
+
         all_tool_results: list[ToolResult] = []
         turns = 0
         total_prompt_tokens = 0
@@ -375,6 +395,11 @@ class OrchestratorAgent(ToolUsingAgent):
             gen_kwargs: dict[str, Any] = {}
             if openai_tools:
                 gen_kwargs["tools"] = openai_tools
+                if picked is not None and not expanded:
+                    gen_kwargs["tools"] = [
+                        t for t in openai_tools
+                        if t.get("function", t).get("name") in picked
+                    ] + [more_spec]
 
             result = self._generate(messages, **gen_kwargs)
 
@@ -420,6 +445,23 @@ class OrchestratorAgent(ToolUsingAgent):
                     tool_calls=tool_calls,
                 )
             )
+
+            # Sebas: "more_tools" asks for the full tool list; nothing is run this round
+            if more_spec is not None and any(
+                tc.name == more_spec["function"]["name"] for tc in tool_calls
+            ):
+                expanded = True
+                logger.info("The model asked for every tool")
+                for tc in tool_calls:
+                    messages.append(Message(
+                        role=Role.TOOL,
+                        content=("Every tool is available now. Call the one you need."
+                                 if tc.name == more_spec["function"]["name"]
+                                 else "Not run: call it again now that every tool is available."),
+                        tool_call_id=tc.id,
+                        name=tc.name,
+                    ))
+                continue
 
             # Execute each tool (with loop guard check) and append results
             if self._parallel_tools and len(tool_calls) > 1:

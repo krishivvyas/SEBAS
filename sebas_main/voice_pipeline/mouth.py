@@ -129,6 +129,31 @@ def _gujarati(sentence: str) -> tuple[np.ndarray, int] | None:
         return None
 
 
+_PLAY_BLOCK = 0.05  # seconds of audio written at a time, so a stop takes effect within ~50 ms
+
+
+def _decode(wav_bytes: bytes) -> tuple[np.ndarray, int]:
+    data, rate = sf.read(io.BytesIO(wav_bytes), dtype="float32")
+    if data.ndim > 1:
+        data = data.mean(axis=1)
+    return np.ascontiguousarray(data, dtype=np.float32), rate
+
+
+def play_interruptible(wav_bytes: bytes, stop: threading.Event) -> bool:
+    """Play a WAV clip; returns False if ``stop`` was set before it finished."""
+    import sounddevice as sd
+
+    data, rate = _decode(wav_bytes)
+    step = max(1, int(rate * _PLAY_BLOCK))
+    with sd.OutputStream(samplerate=rate, channels=1, dtype="float32") as out:
+        for start in range(0, data.size, step):
+            if stop.is_set():
+                out.abort()
+                return False
+            out.write(data[start:start + step])
+    return not stop.is_set()
+
+
 def indic_voice() -> str:
     """Kokoro's Hindi voice, used for Hindi and (with Gujarati pronunciation) Gujarati."""
     return os.environ.get("SEBAS_HINDI_VOICE", "").split("#")[0].strip() or "hm_omega"
@@ -139,21 +164,105 @@ class Mouth:
 
     def __init__(self, voice: str) -> None:
         self._kokoro = None
+        from voice_pipeline.ears import IdleRelease, rest_minutes
+
+        self._rest = IdleRelease(self._release, "the voice", rest_minutes)
         self._voice = voice
         self._lang = "en-gb" if voice.startswith("b") else "en-us"
         # Reminders speak from a timer thread; one voice at a time.
         self._speaking = threading.Lock()
         # The laptop and Discord share one Kokoro: one synthesis at a time.
         self._synth_lock = threading.Lock()
+        self._stop = threading.Event()  # set by stop(): the current speech ends at once
+        self.barge_in = None  # voice_pipeline.barge_in.BargeIn, listening while he talks (attached by run_sebas)
+        self._listen_for_interruptions = False
+        self.interruption: str | None = None  # what the user said over him: "" for "stop", else a request
+
+    # ------------------------------------------------------------------ interrupting
+
+    def stop(self) -> bool:
+        """Stop speaking now (the portrait clicked, Esc, or "Sebas, stop"). True if he was speaking."""
+        speaking = self._speaking.locked()
+        if speaking:
+            self._stop.set()
+            logger.info("Speech interrupted")
+        return speaking
+
+    @property
+    def was_stopped(self) -> bool:
+        return self._stop.is_set()
+
+    def interruptible(self):
+        """Within this block, speech listens for "Sebas, stop" / "Sebas, <new request>"."""
+        mouth = self
+
+        class _Scope:
+            def __enter__(self):
+                mouth._listen_for_interruptions = True
+                mouth.interruption = None
+                return mouth
+
+            def __exit__(self, *exc):
+                mouth._listen_for_interruptions = False
+                return False
+
+        return _Scope()
+
+    def take_interruption(self) -> str | None:
+        heard, self.interruption = self.interruption, None
+        return heard
+
+    def _start_barge_in(self, spoken: list[str]):
+        if self.barge_in is None or not self._listen_for_interruptions:
+            return None
+
+        def heard(what: str) -> None:
+            self.interruption = what
+            self._stop.set()
+
+        try:
+            return self.barge_in.watch(spoken, heard)
+        except Exception:
+            logger.exception("Could not listen for interruptions")
+            return None
+
+    def _play(self, audio: bytes) -> bool:
+        emit("speech", envelope=loudness_envelope(audio), step=_ENVELOPE_STEP)
+        return play_interruptible(audio, self._stop)
 
     def load(self) -> None:
         """Load the model now, so the first reply is not delayed by it."""
         self._synthesize("Ready.")
 
+    def prefetch(self) -> None:
+        """Speech has begun: if the voice was let go, load it again in the background."""
+        if self._kokoro is None:
+            threading.Thread(target=self._reload, name="voice-prefetch", daemon=True).start()
+
+    def _reload(self) -> None:
+        with self._synth_lock:
+            if self._kokoro is None:
+                self._kokoro = _load_kokoro()
+        self._rest.touch()
+
+    def _release(self) -> None:
+        """Let the voice go after rest_minutes() silent (~250 MB); reloaded on demand."""
+        if self._speaking.locked():
+            self._rest.touch()
+            return
+        with self._synth_lock:
+            dropped, self._kokoro = self._kokoro, None
+        if dropped is not None:
+            del dropped
+            import gc
+
+            gc.collect()
+
     def _create(self, sentence: str) -> tuple[np.ndarray, int]:
         with self._synth_lock:
             if self._kokoro is None:
                 self._kokoro = _load_kokoro()
+            self._rest.touch()
             language = script_language(sentence)
             if language == "en":
                 return self._kokoro.create(sentence, voice=self._voice, speed=1.0, lang=self._lang)
@@ -208,22 +317,30 @@ class Mouth:
             finally:
                 ready.put(None)
 
+        self._stop.clear()
         started = time.monotonic()
         threading.Thread(target=produce, daemon=True).start()
         emit("state", state="speaking")
+        watch = self._start_barge_in(sentences)
         first = True
         try:
             while (audio := ready.get()) is not None:
                 if first:
                     first = False
                     logger.info("Turn: first words ready to speak after %d ms", (time.monotonic() - started) * 1000)
-                if audio:
-                    emit("speech", envelope=loudness_envelope(audio), step=_ENVELOPE_STEP)
-                    play_wav(audio)
+                if audio and not self._stop.is_set() and not self._play(audio):
+                    break
         finally:
+            if watch is not None:
+                watch.close()
+            emit("speech", envelope=[], step=_ENVELOPE_STEP)
             emit("state", state="idle")
-        if failures:
+        if failures and not self._stop.is_set():
             raise failures[0]
+
+    def stream(self) -> "SpeechStream":
+        """Speak a reply while it is still being written: feed() text as it arrives, then finish()."""
+        return SpeechStream(self)
 
     def chime(self) -> None:
         """Play a short tone to show that Sebas is listening."""
@@ -233,3 +350,101 @@ class Mouth:
         sf.write(buffer, tone, _CHIME_RATE, format="WAV")
         with self._speaking:
             play_wav(buffer.getvalue())
+
+
+_SENTENCE_END = re.compile(r"[.!?;:।॥](?=[\s\"')\]]|$)")
+
+
+class SpeechStream:
+    """A reply spoken sentence by sentence as its text streams in from the model.
+
+    feed() may be called from the model's thread with any fragment of text; each
+    complete sentence is synthesised and played in order on a worker thread. The
+    first sentence starts playing while the model is still writing the rest.
+    """
+
+    def __init__(self, mouth: Mouth) -> None:
+        self._mouth = mouth
+        self._buffer = ""
+        self._sentences: queue.Queue[str | None] = queue.Queue()
+        self._spoken: list[str] = []  # every sentence queued, for the echo check while he talks
+        self._thread: threading.Thread | None = None
+        self._closed = False
+        self.fed = False  # any text at all arrived
+        self.error: Exception | None = None
+
+    def feed(self, fragment: str) -> None:
+        if self._closed or not fragment:
+            return
+        self.fed = True
+        self._buffer += fragment
+        # every complete sentence goes now; the unfinished tail waits for more text
+        last = None
+        for last in _SENTENCE_END.finditer(self._buffer):
+            pass
+        if last is not None:
+            head, self._buffer = self._buffer[: last.end()], self._buffer[last.end():]
+            self._queue(head)
+
+    def _queue(self, text: str) -> None:
+        for sentence in split_sentences(clean_for_speech(text)):
+            if self._thread is None:
+                self._thread = threading.Thread(target=self._run, daemon=True)
+                self._thread.start()
+            self._spoken.append(sentence)
+            self._sentences.put(sentence)
+
+    def finish(self, fallback: str = "", whole: bool = False) -> None:
+        """Speak what is left and wait until he has finished (or was stopped). ``fallback``
+        is spoken whole when nothing was streamed (the local model, a canned answer), or
+        when ``whole`` says the stream broke part-way and the reply came again in full."""
+        if self._closed:
+            return
+        if whole:
+            self._buffer = ""
+            if fallback and not self._mouth._stop.is_set():
+                self._queue(fallback)
+        else:
+            if self._buffer.strip():
+                self._queue(self._buffer)
+            self._buffer = ""
+            if not self.fed and fallback:
+                self._queue(fallback)
+        self._closed = True
+        if self._thread is not None:
+            self._sentences.put(None)
+            self._thread.join()
+        if self.error is not None:
+            raise self.error
+
+    def _run(self) -> None:
+        mouth = self._mouth
+        with mouth._speaking:
+            mouth._stop.clear()
+            ready: queue.Queue[bytes | None] = queue.Queue(maxsize=2)
+
+            def produce() -> None:
+                try:
+                    while (sentence := self._sentences.get()) is not None:
+                        if mouth._stop.is_set():
+                            continue  # drain: the rest of the reply goes unsaid
+                        ready.put(mouth._synthesize(sentence))
+                except Exception as exc:
+                    self.error = exc
+                finally:
+                    ready.put(None)
+
+            threading.Thread(target=produce, daemon=True).start()
+            emit("state", state="speaking")
+            watch = mouth._start_barge_in(self._spoken)
+            try:
+                while (audio := ready.get()) is not None:
+                    if audio and not mouth._stop.is_set():
+                        mouth._play(audio)
+            finally:
+                if watch is not None:
+                    watch.close()
+                emit("speech", envelope=[], step=_ENVELOPE_STEP)
+                emit("state", state="idle")
+        if mouth._stop.is_set():
+            self.error = None  # stopping on purpose is not a failure

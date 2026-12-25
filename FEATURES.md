@@ -25,6 +25,7 @@ Any request you speak goes through 🧠, except the ones in [Answered on the lap
 | Go to sleep | *"Sebas, sleep"*, *"good night"*, *"that will be all"* | ⚙️ |
 | Long-term memory | *"Remember that I prefer metric units"*, *"forget that"* | 🧠 |
 | Web search | *"Who won the last F1 race?"* | 🧠 |
+| Instant answers | *"What time is it?"*, *"what's the date?"*, *"battery?"*, *"volume to 40"*, *"mute"*, *"pause the music"*, *"next song"*, *"what's playing?"*, *"what's on my agenda?"*, *"how much did I spend today?"* (short, plain phrasings only) | ⚙️ |
 
 ## Languages
 
@@ -97,9 +98,11 @@ Any request you speak goes through 🧠, except the ones in [Answered on the lap
 | Point at things | *"Where is the Save button?"* (the glove points, nothing is clicked) | 🧠 + 🧠×1 (Gemini reads the screenshot) |
 | Click (asks for a yes) | *"Click Save"*, *"double-click the Reports folder"* | 🧠 + 🧠×1 |
 | Scroll | *"Scroll down"*, *"scroll Chrome up a lot"* | 🧠 |
-| Music | *"Pause"*, *"next song"*, *"what's playing?"* | 🧠 |
+| Music | *"Pause"*, *"next song"*, *"what's playing?"* | ⚙️ (instant answer); 🧠 for anything longer, like *"play some jazz"* |
 | Settings | *"Turn Wi-Fi off"*, *"brightness 50"*, *"dark mode"* | 🧠 |
 | Screen | *"What's this error on my screen?"* | 🧠 + 🧠×1 (Gemini reads the screenshot) |
+| "This" and "that" | *"Explain this"*, *"fix this error"*, *"summarise this"* (your selected text, or the window in front) | 🧠 (+ 🧠×1 if nothing is selected) |
+| Interrupt him | *"Sebas, stop"*, *"wait"*, or a new request said over him; or click his portrait / Esc | none (on the laptop) |
 | Clipboard | *"Summarise / translate / explain what I copied"* | 🧠 + 🧠×1 |
 
 ## Messages (always ask for a yes)
@@ -183,10 +186,12 @@ These are recognised on the laptop and answered instantly, with no Gemini reques
 
 ## Which version added what
 
-Current version: **v1.13.4**. A short list of every version is in [VERSIONS.md](VERSIONS.md); the full history, with commits, is in the [README](README.md#️-version-history).
+Current version: **v1.15.0**. A short list of every version is in [VERSIONS.md](VERSIONS.md); the full history, with commits, is in the [README](README.md#️-version-history).
 
 | Version | Features added |
 |---|---|
+| v1.15.0 | Faster and lighter: smart thinking, only the tools a request needs, instant local answers, quicker start-up, models rest when idle, calm interface in the background |
+| v1.14.0 | Interrupt him ("Sebas, stop", or click his portrait); replies spoken as they stream in; "explain this" knows what is in front |
 | v1.13.4 | Muted is shown clearly: red button, a *muted* tag, red placeholder |
 | v1.13.3 | Fix: the 🎙 mute button works again |
 | v1.13.2 | README pictures and interface section for Ink & Paper |

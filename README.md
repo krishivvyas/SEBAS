@@ -31,7 +31,7 @@
 - [Status](#-status)
 - [Version History](#-version-history)
 
-**Current version: v1.13.4**
+**Current version: v1.15.0**
 
 ---
 
@@ -115,6 +115,10 @@ Click any ▶ line to expand the details.
   - *"Sebas, rise."* → he answers *"At your service."* and listens for your request.
   - *"Sebas, open YouTube."* → the request is handled in one breath.
   - Speech that doesn't begin with "Sebas" is transcribed locally and discarded.
+- **Interrupt him**: say *"Sebas, stop"* (or just *"stop"*, *"wait"*, *"enough"*) while he talks and he goes quiet mid-sentence; say *"Sebas, what about tomorrow?"* over him and he stops and takes that up instead. Clicking his portrait or pressing **Esc** stops him too. His own voice coming back through the laptop's speakers is recognised and ignored (it must also be louder than normal speech; `SEBAS_BARGE_IN_LEVEL`, `SEBAS_BARGE_IN=0` to turn it off). Works best on headphones; not during calls.
+- **Speaks as he thinks**: replies are streamed from Gemini and he starts saying the first sentence while the rest is still being written.
+- **Instant answers**: *"what time is it"*, *"what's the date"*, *"battery?"*, *"volume to 40"*, *"mute"*, *"pause the music"*, *"next song"*, *"what's playing"*, *"what's on my agenda"* and *"how much did I spend today"* are answered on the laptop in milliseconds, with no Gemini call and no quota spent. Anything longer (*"what time is it in Tokyo?"*) still goes to Gemini. From Discord only the answers that change nothing on the laptop are given this way.
+- **Knows what "this" is**: every request carries the program and window you are working in, so *"explain this"*, *"fix this error"*, *"summarise this"* or *"translate that"* work without saying what "this" is. He reads the text you have selected (through Windows UI Automation: nothing is typed into the program and the clipboard is untouched), or, if nothing is selected, has Gemini read just that window.
 - **Conversation mode**: after each reply a soft chime means he is still listening for 8 seconds, so follow-ups (*"And the other project?"*) need no "Sebas". Silence ends the conversation.
 - **Long-term memory**: *"Sebas, remember that I prefer metric units."* Facts are kept in `~/.openjarvis/MEMORY.md`, a plain file you can read and edit, and are included in every conversation, even after a restart.
 - **Web search**: *"Sebas, who won the last F1 race?"* searches DuckDuckGo (no key needed) and, when a snippet isn't enough, opens the best result and reads it.
@@ -561,20 +565,25 @@ Works with WhatsApp Desktop, Instagram or Meet in the browser, Discord, and phon
 </details>
 
 <details>
-<summary><b>Light on the laptop</b>: about 850 MB of RAM in English</summary>
+<summary><b>Light on the laptop</b>: about 850 MB of RAM in use, about 300 MB at rest</summary>
 
 - About **850 MB of RAM** with voice loaded in English (760 MB before the language detector was added in v1.11.0; ~1.6 GB before the ONNX voice) and ~0% CPU at rest.
+- **Rests when nobody talks to him**: after 30 minutes with nothing said (`SEBAS_REST_MINUTES`, 0 = never) the request speech model and the voice are let go, about **570 MB** (measured 786 → 215 MB for the speech side). The quick ears that hear "Sebas" stay loaded, so he still wakes on his name. Both models start reloading the moment you begin speaking and are back in about 3 s, while you are still talking.
+- **Starts faster**: the voice models and the brain load side by side, and the list of Gemini models is remembered for a day instead of being fetched from Google on every start (the brain was ready in 6.7 s, now 0.8 s). The first model's connection is built in the background before your first request.
 - Hindi and Gujarati add about **330 MB** (their speech model) and the Gujarati voice about 120 MB, **only while in use**: both are released after 10 minutes without them.
 - ONNX Kokoro (fp16, ~205 MB instead of ~1.1 GB on PyTorch, loading in 2 s).
 - A stray PyTorch import in OpenJarvis's storage package is avoided.
 - OpenJarvis telemetry and trace logging are off.
-- The interface animates at 15–30 fps and stops drawing when minimised.
+- The interface animates at 15–30 fps and stops drawing when minimised. **Calm mode**: while the window is in the background and Sebas is idle, the drifting dust stops, the halo ticks at 8 fps, the inked loops (his breathing, the steam) hold still and the status poll slows from 4 s to 12 s. Focusing the window, or Sebas listening or speaking, brings it all back at once.
 </details>
 
 <details>
-<summary><b>Quick replies</b>: low thinking level</summary>
+<summary><b>Quick replies</b>: smart thinking, fewer tools, instant answers</summary>
 
-Gemini is asked to think at a *low* level (`SEBAS_GEMINI_THINKING`: minimal, low, medium, high). In testing this cut a tool-using reply from 18 s to under 7 s and a simple one from 4 s to 2 s, and spends fewer tokens of the free quota.
+- **Smart thinking**: everyday requests are sent with *minimal* thinking, and requests with several steps or real reasoning (*"prepare me for the exam"*, *"…and then…"*, *"why is my build failing"*, *"compare"*, *"draft"*, standing orders, anything over 28 words) with *low*. Setting `SEBAS_GEMINI_THINKING` to a level uses it for everything.
+- **Fewer tools**: every request used to carry all ~90 tool descriptions (~39,000 characters). Now each carries a small core (search, memory, "this", reminders, tasks, errands), the tools used in the last two requests, and the best matches for the words you used: 7–16 tools, 12–28% of the old size. If none fits, Gemini asks for the full list (`more_tools`) and gets it for the rest of that request, so a missing tool costs a round trip, never a wrong *"I cannot do that"*.
+- **Instant answers** for the time, date, battery, volume, music, agenda and spending skip Gemini entirely (see *Talking to him*).
+- Measured on three everyday questions, the first words arrived after **2.2 s on average instead of 4.7 s** (5.9 / 4.4 / 3.7 s before, 2.6 / 3.1 / 1.0 s after), and fewer tokens of the free quota are spent.
 </details>
 
 <details>
@@ -607,7 +616,7 @@ The order: **Gemini key 1 → Gemini key 2 → a local model.**
 | Daily life | `add_task`, `list_tasks`, `complete_task`, `log_expense`, `expense_summary`, `undo_expense`, `journal_add`, `journal_read` | Writes only `~/.openjarvis/sebas/` |
 | Music | `media_control` (any player), `spotify` (open, resume, search) | Media keys |
 | System | `set_radio` (Wi-Fi, Bluetooth), `set_brightness`, `set_theme` (dark/light) | Minor settings only, no admin |
-| Screen & files | `look_at_screen`, `clipboard`, `tidy_downloads`, `undo_tidy` | Screenshot only on request; tidy only after a yes |
+| Screen & files | `look_at_screen`, `whats_in_front`, `clipboard`, `tidy_downloads`, `undo_tidy` | Screenshot only on request; tidy only after a yes |
 | Reading & notes | `read_aloud`, `stop_reading`, `start_recording`, `stop_recording` | Notes saved to *Documents › Sebas Notes* |
 | Web | `web_search` (DuckDuckGo), `web_read` | Read-only |
 | Anime | `anime_airing`, `anime_list`, `anime_progress`, `release_radar`, `anime_suggest` | Updates only your AniList list |
@@ -639,6 +648,8 @@ sebas/
     ├── run_sebas.py                 # Entry point: interface, voice and text modes
     ├── ui_app.py                    # Desktop window (pywebview) and its bridge
     ├── sebas_brain.py               # Gemini Flash (key 1, 2) → Flash-Lite (key 1, 2) → local
+    ├── sebas_quick.py               # Instant answers (time, battery, volume, music…) without Gemini
+    ├── sebas_toolpick.py            # Sends Gemini only the tools a request needs
     ├── sebas_eggs.py                # Anime Easter eggs (matched locally)
     ├── sebas_games.py               # "Sebas, let's play pong" (matched locally)
     ├── sebas_tests/                 # Offline tests: run.bat --selftest
@@ -690,6 +701,7 @@ sebas/
         ├── files.py                 # File hands: find, open, move, rename, zip, recycle, undo
         ├── desk.py                  # Desk hands: dictation, window arrangement, closing, shortcuts
         ├── mouse.py                 # The glove: find on screen, point, click after a yes, scroll
+        ├── context.py               # What "this" means: the program in front and the selected text
         └── memory.py                # remember / forget (MEMORY.md)
 ```
 
@@ -734,7 +746,7 @@ Then fill in `.env`. **Nothing is strictly required**: without `GEMINI_API_KEY` 
 |---|---|---|
 | `GEMINI_API_KEY`, `GEMINI_API_KEY_2` | Reasoning | Used in order; then a local model. Quotas are per Google Cloud **project**, so take the two keys from different projects or accounts |
 | `SEBAS_GEMINI_MODEL` | Reasoning | Pin a model; by default the newest stable Flash your key offers |
-| `SEBAS_GEMINI_THINKING` | Reasoning | How hard Gemini thinks: `minimal`, `low` (default), `medium`, `high`, or `default` for Google's own |
+| `SEBAS_GEMINI_THINKING` | Reasoning | How hard Gemini thinks: `auto` (default: minimal for everyday requests, low for multi-step ones), or always `minimal`, `low`, `medium`, `high`, or `default` for Google's own |
 | `SEBAS_LOCAL_MODEL` | Offline reasoning | Force a model from `ollama list` instead of the automatic choice |
 | `SEBAS_BEDTIME` | Bedtime wind-down | `HH:MM` (default `23:30`), or `off` |
 | `SEBAS_SCREENTIME` | Screen-time diary | `off` stops the diary |
@@ -756,6 +768,7 @@ Then fill in `.env`. **Nothing is strictly required**: without `GEMINI_API_KEY` 
 | `SEBAS_WHISPER_THREADS` | Listening | CPU threads for Whisper (default 4; more was slower on this laptop) |
 | `SEBAS_PAUSE_SECONDS`, `SEBAS_MAX_SPEECH_SECONDS` | Listening | Pause that ends a sentence (default 1.2) and the longest request (default 25) |
 | `SEBAS_LANGUAGE_IDLE_MINUTES` | Hindi, Gujarati | Unload their speech model and the Gujarati voice after this many minutes without them (default 10) |
+| `SEBAS_REST_MINUTES` | Memory | With nothing said to him for this long, the request speech model and the voice rest (~570 MB freed) and reload as you start speaking (default 30, `0` keeps them loaded) |
 | `SEBAS_HINDI_VOICE` | Hindi speech | `hm_omega` (default), `hm_psi`, `hf_alpha`, `hf_beta` |
 | `SEBAS_GUJARATI_VOICE` | Gujarati speech | MMS Gujarati (default), or `kokoro` for the Hindi voice |
 </details>
@@ -873,7 +886,7 @@ Or type in the Service Bell, click a quick action, or ring the bell and just spe
 
 - **API check** (one request): `.venv\Scripts\python.exe sebas_bootstrap.py`
 - **Logs:** warnings and Sebas's own activity are kept in `~/.openjarvis/sebas/logs/sebas.log` (three rotating files of 1 MB), so you can look after the window has closed.
-- **Offline tests:** `run.bat --selftest` runs 222 tests in about 30 seconds.
+- **Offline tests:** `run.bat --selftest` runs 251 tests in about 30 seconds.
 
 <details>
 <summary><b>What the 213 offline tests cover</b></summary>
@@ -1010,7 +1023,9 @@ Every commit gets a version, and each version is tagged in git (`git checkout v1
 
 | Version | Date | Commit | What changed |
 |---|---|---|---|
-| v1.13.4 | 2026-12-25 | *next* | Muted is now plain to see: a red inked ring and slash on the 🎙 button, a little red *muted* tag, a red placeholder in the box, a greyed bell and a flat ear meter |
+| **v1.15.0** | 2026-12-25 | *next* | **Optimised**: smart thinking (minimal for everyday requests, low for multi-step); only the tools a request needs are sent, with `more_tools` as the fallback; instant local answers for time, date, battery, volume, music, agenda and spending; first words in 2.2 s instead of 4.7 s on average; voice and brain load side by side and the Gemini model list is kept for a day (brain ready in 0.8 s instead of 6.7 s); the speech model and voice rest after 30 quiet minutes (~570 MB) and reload as you speak; calm mode stills the interface while it is in the background; the activity ticker moved clear of the hint |
+| v1.14.0 | 2026-12-25 | *next* | **Conversation**: interrupt him by voice (*"Sebas, stop"*, or a new request said over him) or with a click on his portrait / Esc, with his own echo ignored; replies streamed from Gemini so he starts speaking sooner; *"explain this"* / *"fix this error"* use the program in front and your selected text (`whats_in_front`) |
+| v1.13.4 | 2026-12-25 | `4aefae3` | Muted is now plain to see: a red inked ring and slash on the 🎙 button, a little red *muted* tag, a red placeholder in the box, a greyed bell and a flat ear meter |
 | v1.13.3 | 2026-12-25 | `25b6c6a` | Fix: the 🎙 mute button failed (`SebasApp` had no `set_muted`); a test now checks every call the window makes has a method behind it |
 | v1.13.2 | 2026-12-25 | `f221ef8` | README pictures redrawn for Ink & Paper (interface, moods, glove, Games Room, Discord avatar); interface section and folder layout brought up to date |
 | v1.13.1 | 2026-12-24 | `5fba759` | Commit hashes for v1.12.0 and v1.13.0; tags v1.11.0 to v1.13.0 added |

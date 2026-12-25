@@ -139,11 +139,21 @@ def idle_minutes() -> float:
         return 10.0
 
 
-class IdleRelease:
-    """Calls ``release`` once nothing has ``touch()``-ed it for ``idle_minutes()``."""
+def rest_minutes() -> float:
+    """After this long with nothing said to him, the request model and the voice are
+    let go (~480 MB) and reloaded when speech begins: SEBAS_REST_MINUTES, 0 = never."""
+    try:
+        return max(0.0, float(os.environ.get("SEBAS_REST_MINUTES", "").split("#")[0] or 30))
+    except ValueError:
+        return 30.0
 
-    def __init__(self, release, what: str) -> None:
+
+class IdleRelease:
+    """Calls ``release`` once nothing has ``touch()``-ed it for ``minutes()`` (0: never)."""
+
+    def __init__(self, release, what: str, minutes=None) -> None:
         self._release, self._what = release, what
+        self._minutes = minutes or idle_minutes
         self._timer: threading.Timer | None = None
         self._lock = threading.Lock()
 
@@ -151,14 +161,18 @@ class IdleRelease:
         with self._lock:
             if self._timer is not None:
                 self._timer.cancel()
-            self._timer = threading.Timer(idle_minutes() * 60, self._fire)
+                self._timer = None
+            minutes = self._minutes()
+            if minutes <= 0:
+                return
+            self._timer = threading.Timer(minutes * 60, self._fire)
             self._timer.daemon = True
             self._timer.start()
 
     def _fire(self) -> None:
         with self._lock:
             self._timer = None
-        logger.info("Releasing %s after %.0f idle minutes", self._what, idle_minutes())
+        logger.info("Releasing %s after %.0f idle minutes", self._what, self._minutes())
         self._release()
 
 
@@ -170,8 +184,11 @@ class Ears:
     one of those languages is detected, and let go again after
     SEBAS_LANGUAGE_IDLE_MINUTES (default 10) without them."""
 
-    def __init__(self, model_size: str, silence_threshold: int) -> None:
+    def __init__(self, model_size: str, silence_threshold: int, rests: bool = False) -> None:
         self._model_size = model_size
+        # rests: let the main model go after rest_minutes() unused (the request model;
+        # never the quick ears, which must always hear "Sebas")
+        self._rest = IdleRelease(self._release_main, f"the speech model {model_size}", rest_minutes) if rests else None
         self._silence_threshold = silence_threshold
         self._model = None
         self._models: dict[str, object] = {}  # "mix": detect / en, and indic only while in use
@@ -203,6 +220,27 @@ class Ears:
                         self._models[role] = self._open(_MIX[role])
             elif self._model is None:
                 self._model = self._open(self._model_size)
+        if self._rest is not None:
+            self._rest.touch()
+
+    def loaded(self) -> bool:
+        return ("en" in self._models) if self.mixed else self._model is not None
+
+    def prefetch(self) -> None:
+        """Speech has begun: if the model was let go, start loading it now, so it is
+        back before the speaker has finished."""
+        if self._rest is not None and not self.loaded():
+            threading.Thread(target=self.load, name="ears-prefetch", daemon=True).start()
+
+    def _release_main(self) -> None:
+        with self._load_lock:
+            dropped = [self._models.pop(role, None) for role in ("detect", "en")] if self.mixed else [self._model]
+            self._model = None
+        if any(m is not None for m in dropped):
+            del dropped
+            import gc
+
+            gc.collect()
 
     def indic_loaded(self) -> bool:
         return "indic" in self._models

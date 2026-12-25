@@ -13,7 +13,7 @@ const STATE_TEXT = {
   idle: ["At Rest", "Say “Sebas, rise”, or ring the bell."],
   listening: ["Listening", "Pray, go on."],
   thinking: ["Considering", "One moment, if you please."],
-  speaking: ["Speaking", ""],
+  speaking: ["Speaking", "Click me, or say “Sebas, stop”, to interrupt."],
 };
 const TOOL_TEXT = {
   system_status: "Inspecting the household systems", github_activity: "Consulting the GitHub ledger",
@@ -35,7 +35,7 @@ const TOOL_TEXT = {
   browse: "Stepping out to the browser", browsing: "Looking in on the browser",
   start_errand: "Setting out on an errand", errand: "Consulting the errand book",
   type_text: "Taking dictation", arrange_windows: "Arranging the desk", close_apps: "Closing up", press_keys: "Pressing the keys",
-  point_at: "Looking for it on the screen", click_on: "Reaching for the mouse", scroll_page: "Scrolling the page",
+  point_at: "Looking for it on the screen", whats_in_front: "Looking at what you have in front of you", click_on: "Reaching for the mouse", scroll_page: "Scrolling the page",
 };
 
 /* ---------------- Sound (synthesised; no audio files) ---------------- */
@@ -88,6 +88,17 @@ function makeMote(kind, w, h, anywhere) {
   else Object.assign(m, { y: anywhere ? r() * h : h + 5, r: (r() * 1.4 + 0.3) * d, vy: -(r() * 0.25 + 0.05) * d, vx: 0, gold: r() < 0.75 });
   return m;
 }
+/* Calm: the window is in the background and Sebas is idle. The ink keeps still
+   (no dust, CSS loops paused), the halo ticks at 8 fps and the status poll slows;
+   focusing the window, or Sebas doing anything, brings it all back at once. */
+const calm = () => document.body.dataset.calm === "1";
+function updateCalm() {
+  const on = !document.hasFocus() && live.state === "idle" && live.micShown < 0.05;
+  if (on !== calm()) document.body.dataset.calm = on ? "1" : "0";
+}
+addEventListener("focus", updateCalm); addEventListener("blur", updateCalm);
+setInterval(updateCalm, 1500);
+
 function startDust() {
   const c = $("#dust"), g = c.getContext("2d"), kind = currentSeason();
   document.body.dataset.season = kind;
@@ -101,7 +112,7 @@ function startDust() {
   let lastDust = 0;
   (function frame(t) {
     // 30 fps is plenty for drifting particles; nothing is drawn while hidden or minimised
-    if (document.body.dataset.ambient !== "off" && !document.hidden && !document.body.classList.contains("gaming") && t - lastDust > 33) {
+    if (document.body.dataset.ambient !== "off" && !document.hidden && !calm() && !document.body.classList.contains("gaming") && t - lastDust > 33) {
       lastDust = t;
       g.clearRect(0, 0, c.width, c.height);
       for (let i = 0; i < motes.length; i++) {
@@ -166,6 +177,7 @@ const live = { state: "idle", mic: 0, micShown: 0, envelope: [], envStart: 0, en
 function setState(state) {
   if (!STATE_TEXT[state] || state === live.state) return;
   const prev = live.state; live.state = state; document.body.dataset.state = state;
+  if (state !== "idle" && calm()) document.body.dataset.calm = "0"; // wake the ink at once
   const [cap, hint] = STATE_TEXT[state]; $("#caption").textContent = cap; $("#state-label").textContent = cap;
   $("#hint").textContent = document.body.classList.contains("muted") ? "Microphone muted. Type below, or unmute." : hint;
   if (state === "listening") Sound.chime(true);
@@ -245,7 +257,7 @@ function startHalo() {
   (function frame(now) {
     // 30 fps while active, 15 at rest, nothing while hidden: the halo was the
     // interface's main CPU cost when redrawn at the screen's full refresh rate
-    const interval = live.state === "idle" && live.micShown < 0.05 ? 66 : 33;
+    const interval = calm() ? 125 : live.state === "idle" && live.micShown < 0.05 ? 66 : 33;
     if (document.hidden || document.body.classList.contains("gaming") || now - lastHalo < interval) { requestAnimationFrame(frame); return; }
     lastHalo = now;
     const w = c.width, h = c.height, cx = w / 2, cy = h / 2, R = w * 0.325;
@@ -464,7 +476,9 @@ function wireControls() {
   ab.addEventListener("click", () => { const off = document.body.dataset.ambient !== "off"; document.body.dataset.ambient = off ? "off" : "on"; prefs.ambient = !off; savePrefs(); paint(); });
   if (prefs.ambient === false) document.body.dataset.ambient = "off";
   paint();
-  addEventListener("keydown", (e) => { if (e.key === "Escape") $("#ask").blur(); else if (e.key === "/" && document.activeElement !== $("#ask")) { e.preventDefault(); $("#ask").focus(); } });
+  const hush = () => { if (live.state !== "speaking") return false; if (api() && api().stop_speaking) api().stop_speaking(); else setState("idle"); Sound.tick(); return true; };
+  $("#avatar").addEventListener("click", hush);
+  addEventListener("keydown", (e) => { if (e.key === "Escape") { if (!hush()) $("#ask").blur(); } else if (e.key === "/" && document.activeElement !== $("#ask")) { e.preventDefault(); $("#ask").focus(); } });
   addEventListener("pointerdown", () => Sound.ensure(), { once: true });
 }
 function startClock() {
@@ -578,7 +592,8 @@ function boot() {
   const skip = params.has("noboot");
   if (skip) $("#boot").remove(); else setTimeout(() => $("#boot").classList.add("done"), 3000);
   if (!skip) setTimeout(() => Sound.bell(), 1200);
-  const connect = async () => { applySnapshot(await api().ready()); setInterval(refresh, 4000); };
+  // every 4 s, or every 12 s while calm
+  const connect = async () => { applySnapshot(await api().ready()); let n = 0; setInterval(() => { if (!calm() || ++n % 3 === 0) refresh(); }, 4000); };
   if (api()) connect();
   else {
     let started = false;

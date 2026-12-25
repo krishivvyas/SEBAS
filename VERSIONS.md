@@ -2,11 +2,25 @@
 
 Every version of Sebas, newest first. **v1.N.0** adds features; **v1.N.x** is documentation, fixes and small changes. Full details are in the [README](README.md#️-version-history) and [FEATURES.md](FEATURES.md).
 
-**Current version: v1.13.4**
+**Current version: v1.15.0**
 
 ---
 
-### v1.13.4 · 2026-12-25
+### v1.15.0 · 2026-12-25
+- **Smart thinking**: minimal thinking for everyday requests, low for multi-step and reasoning ones (`SEBAS_GEMINI_THINKING` still forces one level).
+- **Fewer tools per request**: a small core, the last two requests' tools and the best keyword matches (7–16 of ~90); `more_tools` brings the full list when needed.
+- **Instant answers** on the laptop, no Gemini: time, date, battery, volume, mute, music, agenda, spending.
+- First words after 2.2 s on average instead of 4.7 s.
+- **Faster start-up**: voice and brain load side by side; the Gemini model list is kept for a day (brain ready in 0.8 s instead of 6.7 s); the first connection is warmed in the background.
+- **Less RAM**: after 30 quiet minutes the request speech model and the voice rest (~570 MB) and reload as you start speaking (`SEBAS_REST_MINUTES`).
+- **Lighter interface**: calm mode while the window is in the background and Sebas is idle; the activity ticker moved clear of the hint under his portrait.
+
+### v1.14.0 · 2026-12-25
+- **Interrupt him**: *"Sebas, stop"* (or *"stop"*, *"wait"*) silences him mid-sentence; *"Sebas, <new request>"* said over him is taken up at once; a click on his portrait or Esc stops him too. His own voice from the speakers is ignored.
+- **Faster replies**: Gemini's reply is streamed and the first sentence is spoken while the rest is written (voice and typed requests, briefings).
+- **"This" and "that"**: every request names the program in front; `whats_in_front` reads the selected text (UI Automation, nothing typed) or, with nothing selected, has Gemini read just that window.
+
+### v1.13.4 · 2026-12-25 · `4aefae3`
 - Muted is now plain to see, in ink: a red ring and slash on the 🎙 button, a small red *muted* tag above it, *"Microphone muted: type to Sebas…"* in the box, the bell greyed and the ear meter flat.
 
 ### v1.13.3 · 2026-12-25 · `25b6c6a`

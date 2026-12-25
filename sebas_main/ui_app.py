@@ -80,6 +80,12 @@ class SebasApp:
     # --- started by webview.start() once the window exists -------------------
     def start(self) -> None:
         emit("state", state="thinking")
+        started = time.monotonic()
+        # The voice models (CPU) load while the brain checks Gemini and Ollama (network):
+        # side by side they take as long as the slower one, ~5 s sooner than in turn.
+        voice_error: list[Exception] = []
+        loader = threading.Thread(target=self._load_voice, args=(voice_error,), name="voice-load", daemon=True)
+        loader.start()
         from sebas_brain import Brain
 
         try:
@@ -89,20 +95,13 @@ class SebasApp:
             emit("state", state="idle")
             return
         emit("mode", mode=self.brain.mode, model=self.brain.short_description)
-
-        try:
-            if self.voice:
-                import run_sebas
-
-                self.listener, self.ears, self.mouth = run_sebas.load_voice()
-            else:  # typing only: he still speaks, but needs no speech recognition
-                from voice_pipeline.mouth import Mouth
-
-                self.mouth = Mouth(voice=os.environ.get("SEBAS_VOICE") or "bm_george")
-                self.mouth.load()
-        except Exception as exc:
-            logger.exception("Voice unavailable")
+        # Build the first model's connection now, so the first request does not wait for it (~2.7 s)
+        threading.Thread(target=self._warm_brain, name="brain-warm", daemon=True).start()
+        loader.join()
+        if voice_error:
+            exc = voice_error[0]
             emit("notice", text=f"Voice is unavailable ({type(exc).__name__}); typing still works.")
+        logger.info("Start-up: ready to listen after %.1f s", time.monotonic() - started)
 
         from custom_tools import notes
         from custom_tools.laptop import set_announcer
@@ -129,6 +128,27 @@ class SebasApp:
         else:
             emit("notice", text="Typing mode. Ring for Sebas below.")
         emit("state", state="idle")
+
+    def _load_voice(self, errors: list) -> None:
+        try:
+            if self.voice:
+                import run_sebas
+
+                self.listener, self.ears, self.mouth = run_sebas.load_voice()
+            else:  # typing only: he still speaks, but needs no speech recognition
+                from voice_pipeline.mouth import Mouth
+
+                self.mouth = Mouth(voice=os.environ.get("SEBAS_VOICE") or "bm_george")
+                self.mouth.load()
+        except Exception as exc:
+            logger.exception("Voice unavailable")
+            errors.append(exc)
+
+    def _warm_brain(self) -> None:
+        try:
+            self.brain.warm_up()
+        except Exception:
+            logger.debug("Warming the brain failed; the first request will build it", exc_info=True)
 
     def _voice_loop(self) -> None:
         import run_sebas
@@ -165,21 +185,38 @@ class SebasApp:
                 return
             if run_sebas.handle_egg(text, self.mouth) or run_sebas.handle_game(text, self.mouth):
                 continue
-            emit("state", state="thinking")
             try:
-                reply = self.brain.ask(text)
+                self._ask_and_speak(text)
             except Exception:
                 logger.exception("The request failed")
-                reply = run_sebas._FAILURE_REPLY
-            emit("transcript", role="sebas", text=reply)
-            self._speak(reply)
+                emit("transcript", role="sebas", text=run_sebas._FAILURE_REPLY)
+                self._speak(run_sebas._FAILURE_REPLY)
+
+    def _ask_and_speak(self, text: str) -> str:
+        """Ask the brain and speak the reply as it streams in (first sentence while
+        Gemini is still writing the rest). Raises if the brain fails."""
+        emit("state", state="thinking")
+        speech = self.mouth.stream() if self.mouth is not None else None
+        try:
+            reply = self.brain.ask(text, on_text=speech.feed if speech is not None else None)
+        except Exception:
+            if speech is not None:
+                speech.finish("", whole=True)  # release the voice; the caller says sorry
+            raise
+        emit("transcript", role="sebas", text=reply)
+        if speech is None:
+            emit("state", state="idle")
+            return reply
+        try:
+            speech.finish(reply, whole=bool(getattr(self.brain, "stream_broken", False)))
+        except Exception:
+            logger.exception("Speech output failed")
+            emit("state", state="idle")
+        return reply
 
     def _converse(self, prompt: str, expect_reply: bool) -> str:
         """A scheduled prompt (briefing, check-in): Sebas speaks first."""
-        emit("state", state="thinking")
-        reply = self.brain.ask(prompt)
-        emit("transcript", role="sebas", text=reply)
-        self._speak(reply)
+        reply = self._ask_and_speak(prompt)
         if expect_reply and self.listener is not None and self.voice:
             self.listener.push_to_talk()  # take the answer without needing "Sebas"
         return reply
@@ -211,6 +248,10 @@ class SebasApp:
             return False
         self.listener.push_to_talk()
         return True
+
+    def stop_speaking(self) -> bool:
+        """The portrait clicked (or Esc) while he talks: he stops mid-sentence."""
+        return bool(self.mouth is not None and self.mouth.stop())
 
     def set_muted(self, on: bool) -> bool:
         """The 🎙 button: while muted Sebas hears nothing, not even his name. Returns the new state."""
@@ -289,6 +330,9 @@ class Api:
 
     def set_muted(self, on: bool) -> bool:
         return self._app.set_muted(on)
+
+    def stop_speaking(self) -> bool:
+        return self._app.stop_speaking()
 
     def say(self, line: str) -> None:
         """A scripted game line: spoken in Sebas's voice, no Gemini involved."""

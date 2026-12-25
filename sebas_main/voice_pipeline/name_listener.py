@@ -171,6 +171,7 @@ class NameListener:
 
     def __init__(self, ears: Ears, silence_threshold: int, confirm: Ears | None = None) -> None:
         self._ears = ears
+        self.on_speech = None  # called when speech begins: reloads what was let go while idle
         self._confirm = confirm  # the accurate model: a second opinion on near-misses
         self._threshold = silence_threshold
         self._push_to_talk = threading.Event()
@@ -208,6 +209,11 @@ class NameListener:
                 pre_roll.append(frame)
                 if is_loud:
                     frames, loud, quiet = list(pre_roll), 1, 0
+                    if self.on_speech is not None:
+                        try:
+                            self.on_speech()
+                        except Exception:
+                            logger.debug("on_speech failed", exc_info=True)
                 continue
             frames.append(frame)
             if is_loud:

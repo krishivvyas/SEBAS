@@ -124,6 +124,17 @@ def run_voice_turn(listener, ears, mouth, brain, follow_up_seconds: float = 0.0)
 
     import sebas_calls
 
+    with mouth.interruptible():
+        _converse_by_voice(text, ears, mouth, brain, follow_up_seconds, sebas_calls)
+    emit("state", state="idle")
+
+
+def _converse_by_voice(text, ears, mouth, brain, follow_up_seconds, sebas_calls) -> None:
+    """The back-and-forth after the first request. Sebas streams each reply as Gemini
+    writes it, and can be interrupted: "Sebas, stop" silences him, "Sebas, <request>"
+    is taken up at once, and a click on his portrait (or Esc) stops him too."""
+    from voice_pipeline.name_listener import is_muted, is_sleep_request
+
     while text:
         print(f"You:   {text}", flush=True)
         emit("transcript", role="user", text=text)
@@ -144,25 +155,30 @@ def run_voice_turn(listener, ears, mouth, brain, follow_up_seconds: float = 0.0)
         if not handle_egg(text, mouth) and not handle_game(text, mouth):
             emit("state", state="thinking")
             thinking_since = time.monotonic()
+            speech = mouth.stream()  # the first sentence is spoken while Gemini writes the rest
+            failed = False
             try:
-                reply = brain.ask(text)
+                reply = brain.ask(text, on_text=speech.feed)
             except Exception:
                 logger.exception("The request failed")
-                reply = _FAILURE_REPLY
+                reply, failed = _FAILURE_REPLY, True
             logger.info("Turn: the reply took %d ms (%s)", (time.monotonic() - thinking_since) * 1000,
                         getattr(getattr(brain, "current", None), "model", "?"))
             print(f"Sebas: {reply}", flush=True)
             emit("transcript", role="sebas", text=reply)
             try:
-                mouth.speak(reply)
+                speech.finish(reply, whole=failed or bool(getattr(brain, "stream_broken", False)))
             except Exception:
                 logger.exception("Speech output failed")
+        heard = mouth.take_interruption()
+        if heard:  # "Sebas, <something else>" said over him: take it up now
+            text = heard
+            continue
         if follow_up_seconds <= 0 or is_muted():
             break
         mouth.chime()  # still listening
         emit("state", state="listening")
         text = ears.listen(wait_seconds=follow_up_seconds)
-    emit("state", state="idle")
 
 
 def start_discord(brain, ears=None, mouth=None):
@@ -213,12 +229,21 @@ def load_voice():
     threshold = int(os.environ.get("SEBAS_SILENCE_THRESHOLD") or 500)
     quick_ears = Ears(os.environ.get("SEBAS_NAME_MODEL") or "tiny.en", threshold)
     quick_ears.load()
-    ears = Ears(request_model(), threshold)
+    ears = Ears(request_model(), threshold, rests=True)  # let go after SEBAS_REST_MINUTES unused
     ears.load()
     listener = NameListener(quick_ears, threshold, confirm=ears)
     mouth = Mouth(voice=os.environ.get("SEBAS_VOICE") or "bm_george")
     mouth.load()
+
+    def speech_began() -> None:  # reload, while he is still talking, whatever rested
+        ears.prefetch()
+        mouth.prefetch()
+
+    listener.on_speech = speech_began
     ears.on_language_change = language_notice(mouth)
+    from voice_pipeline.barge_in import BargeIn
+
+    mouth.barge_in = BargeIn(quick_ears, threshold)  # "Sebas, stop" while he talks
     return listener, ears, mouth
 
 

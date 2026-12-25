@@ -8,6 +8,7 @@ from __future__ import annotations
 import json
 import logging
 import os
+import threading
 import time
 import uuid
 from collections.abc import AsyncIterator, Sequence
@@ -23,6 +24,15 @@ from openjarvis.engine._base import (
     messages_to_dicts,
 )
 from openjarvis.engine._stubs import StreamChunk
+
+# Sebas: a per-thread text sink. While STREAM_SINK.fn is set (a callable taking
+# a text fragment), Gemini replies are streamed and each text fragment is passed
+# to it as it arrives, so speech can start before the reply is complete. The
+# returned result is the same as without it.
+STREAM_SINK = threading.local()
+# Sebas: THINKING.level ("minimal" / "low" / ...) picks the thinking depth for this
+# thread's requests when SEBAS_GEMINI_THINKING is unset or "auto".
+THINKING = threading.local()
 
 logger = logging.getLogger(__name__)
 
@@ -396,13 +406,16 @@ _THINKING_BUDGETS = {"minimal": 0, "low": 512, "medium": 2048, "high": -1}
 
 def _google_thinking_config(model: str, genai_types: Any) -> Any:
     """How hard Gemini thinks before answering: SEBAS_GEMINI_THINKING
-    (minimal | low | medium | high, default low; "default" leaves Google's).
+    (minimal | low | medium | high; "default" leaves Google's). Unset or "auto":
+    the level Sebas chose for this request (THINKING.level), else low.
 
     Left unset, Gemini 3 Flash thinks at full depth on every request, even a
     greeting: slower replies and more tokens. Gemini 3 takes a thinking level,
     2.5 a token budget; other models are left alone.
     """
-    level = os.environ.get("SEBAS_GEMINI_THINKING", "low").strip().lower() or "low"
+    level = os.environ.get("SEBAS_GEMINI_THINKING", "").split("#")[0].strip().lower()
+    if level in ("", "auto"):
+        level = getattr(THINKING, "level", None) or "low"
     if level not in _THINKING_BUDGETS:
         return None
     name = model.lower()
@@ -999,6 +1012,9 @@ class CloudEngine(InferenceEngine):
                     config.response_schema = response_format.schema
 
         t0 = time.monotonic()
+        sink = getattr(STREAM_SINK, "fn", None)
+        if sink is not None:
+            return self._generate_google_streamed(model, contents, config, sink, t0)
         resp = self._google_client.models.generate_content(
             model=model,
             contents=contents,
@@ -1335,6 +1351,58 @@ class CloudEngine(InferenceEngine):
         if _is_google_model(model):
             return self._generate_google(messages, **kw)
         return self._generate_openai(messages, **kw)
+
+    def _generate_google_streamed(self, model, contents, config, sink, t0) -> Dict[str, Any]:
+        """_generate_google's result, streamed: text fragments go to ``sink`` as they arrive."""
+        text_parts: list[str] = []
+        tool_calls: list[Dict[str, Any]] = []
+        ttft = None
+        um = None
+        for chunk in self._google_client.models.generate_content_stream(
+            model=model, contents=contents, config=config,
+        ):
+            um = getattr(chunk, "usage_metadata", None) or um
+            candidates = getattr(chunk, "candidates", None)
+            if not candidates or not getattr(candidates[0], "content", None):
+                continue
+            for part in getattr(candidates[0].content, "parts", None) or []:
+                if getattr(part, "function_call", None):
+                    fc = part.function_call
+                    fc_args = dict(fc.args) if hasattr(fc.args, "items") else {}
+                    tc_dict: Dict[str, Any] = {
+                        "id": f"google_{fc.name}",
+                        "name": fc.name,
+                        "arguments": json.dumps(fc_args),
+                    }
+                    sig = getattr(part, "thought_signature", None)
+                    if sig is not None:
+                        self._thought_sigs[tc_dict["id"]] = sig
+                    tool_calls.append(tc_dict)
+                elif getattr(part, "text", None) and not getattr(part, "thought", False):
+                    if ttft is None:
+                        ttft = time.monotonic() - t0
+                    text_parts.append(part.text)
+                    try:
+                        sink(part.text)
+                    except Exception:
+                        logger.exception("The stream sink failed")
+        prompt_tokens = getattr(um, "prompt_token_count", 0) or 0 if um else 0
+        completion_tokens = getattr(um, "candidates_token_count", 0) or 0 if um else 0
+        result: Dict[str, Any] = {
+            "content": "".join(text_parts),
+            "usage": {
+                "prompt_tokens": prompt_tokens,
+                "completion_tokens": completion_tokens,
+                "total_tokens": prompt_tokens + completion_tokens,
+            },
+            "model": model,
+            "finish_reason": "stop",
+            "cost_usd": estimate_cost(model, prompt_tokens, completion_tokens),
+            "ttft": ttft if ttft is not None else time.monotonic() - t0,
+        }
+        if tool_calls:
+            result["tool_calls"] = tool_calls
+        return result
 
     async def stream(
         self,

@@ -120,7 +120,7 @@ body[data-state="speaking"] .state-pill i { background: var(--gold); box-shadow:
 .state-caption::before, .state-caption::after { background: var(--ink); height: 1px; width: 46px; filter: url(#inkRough); }
 body[data-state="listening"] .state-caption { color: var(--ink); }
 .state-hint { color: var(--ink-2); font-size: 17px; }
-.ticker { font-family: var(--mono); font-style: italic; font-size: 14px; letter-spacing: 0; }
+.ticker { font-family: var(--mono); font-style: italic; font-size: 14px; letter-spacing: 0; top: 2px; bottom: auto; max-width: 42%; } /* top left, clear of the hint under the portrait */
 .tick-line { color: var(--ink); }
 .tick-line::before { content: "✎"; }
 .tick-line.done { color: var(--ink-2); }
@@ -356,3 +356,11 @@ body.nazarick .panel { background: var(--card); }
 .hand-actions { grid-column: 2; display: flex; gap: 8px; justify-content: flex-end; }
 .hand-actions .game-btn { font-size: 14px; padding: 3px 12px; white-space: nowrap; }
 .hand-actions .yes { background: rgba(181, 134, 44, 0.22); }
+
+/* while he speaks, the portrait can be clicked to stop him */
+body[data-state="speaking"] #avatar { cursor: pointer; }
+
+/* Calm (window in the background, Sebas idle): the drawing holds still */
+body[data-calm="1"] *, body[data-calm="1"] *::before, body[data-calm="1"] *::after { animation-play-state: paused !important; }
+body[data-calm="1"] #dust { opacity: 0; transition: opacity .6s; }
+
