@@ -31,7 +31,7 @@
 - [Status](#-status)
 - [Version History](#-version-history)
 
-**Current version: v1.13.1**
+**Current version: v1.13.2**
 
 ---
 
@@ -50,6 +50,8 @@ A butler's sketchbook: aged cream paper with grain, hand-inked borders that wobb
 | Speaking | Nods as he talks; mouth shapes under the moustache follow his voice; the moustache lifts into a smile when he finishes |
 | Sent to sleep | A farewell bow, then the crest and *"Rest well, sir."* |
 
+![Sebas at rest, summoned, listening, considering and speaking](docs/sebas-moods.png)
+
 **Around him:**
 
 | Panel | What it shows |
@@ -58,7 +60,14 @@ A butler's sketchbook: aged cream paper with grain, hand-inked borders that wobb
 | **The Household** (right) | Inked dial gauges for battery, CPU and memory; the Agenda (overdue in red); Accounts (spent today and this month); reminders; remembered facts; which mind is in use; a live microphone meter |
 | **The Service Bell** (bottom) | Type a request, click a quick action (briefing, workspace, deployments, GitHub, status), or ring the bell to talk without saying "Sebas". The 🎙 button beside the bell mutes the microphone (Sebas hears nothing, not even his name, until you click it again; typing still works) |
 | **Activity ticker** | Lines like *"Consulting the GitHub ledger…"* while tools run |
+| **"A word, sir" cards** | Taped to the corner of the stage: *"May I click Save?"* with **Yes, please** / **Not now** when [the glove](#-sebass-glove-the-mouse) wants to click; break, water and eye nudges with **Drank a glass** / **Very well** |
+| **Pomodoro and Calls** | A focus timer while a Pomodoro runs; during a call, the live transcript, a box to pass a silent message to the caller, *Take the call* and *Captions* |
+| **The Games Room** | Press **Games** (or say *"let's play pong"*): a sketchbook page of games, the boards and pieces drawn in ink |
 | **Extras** | Boot sequence with the crest drawn in ink; synthesised UI sounds (♪ toggles them); seasonal ambience (snow, sakura, leaves, fireflies or dust) and paper grain (✦ toggles them) |
+
+![The Games Room](docs/sebas-games.png)
+
+The whole look lives in `ui/ink.css` (on top of the layout in `style.css`) and `ui/butler.js` (the portrait); the wobble on every border is one SVG filter (`#inkRough` in `index.html`). Anything new is drawn in the same hand: the glove on your screen is pen and ink too.
 
 Voice keeps working while the window is open. Open `sebas_main/ui/index.html` in a browser for a demo without starting Sebas (`?demo=speaking` freezes a state).
 
@@ -366,6 +375,8 @@ Typing and shortcuts need the other program to have the keyboard, so ask **by vo
 
 ### 🧤 Sebas's glove: the mouse
 
+![The glove asks before it clicks Save](docs/sebas-glove.png)
+
 | Say | What happens |
 |---|---|
 | *"where is the Save button?"*, *"show me the search box"* | Sebas finds it on the screen and his white glove points at it for a few seconds. Nothing is clicked |
@@ -643,7 +654,8 @@ sebas/
     ├── requirements_voice.txt       # Voice pipeline packages
     ├── requirements_tools.txt       # Tool packages (boto3, pycaw)
     ├── requirements_ui.txt          # Interface package (pywebview)
-    ├── ui/                          # index.html, style.css, app.js, games.js, fonts/
+    ├── ui/                          # index.html, style.css + ink.css (the Ink & Paper look), app.js, butler.js (the portrait), games.js, fonts/
+    ├── sebas_cursor.py              # The glove: a click-through pen-and-ink pointer drawn over the screen
     ├── browser_extension/           # "Sebas Browser Hands": load once in edge://extensions (manifest.json, background.js)
     ├── .env.template                # Secrets and settings template
     ├── configs/sebas/
@@ -677,6 +689,7 @@ sebas/
         ├── coding.py                # Coding delegate (Claude Code on a branch; Antigravity as fallback) and PR reviews
         ├── files.py                 # File hands: find, open, move, rename, zip, recycle, undo
         ├── desk.py                  # Desk hands: dictation, window arrangement, closing, shortcuts
+        ├── mouse.py                 # The glove: find on screen, point, click after a yes, scroll
         └── memory.py                # remember / forget (MEMORY.md)
 ```
 
@@ -997,7 +1010,8 @@ Every commit gets a version, and each version is tagged in git (`git checkout v1
 
 | Version | Date | Commit | What changed |
 |---|---|---|---|
-| v1.13.1 | 2026-12-24 | *next* | Commit hashes for v1.12.0 and v1.13.0; tags v1.11.0 to v1.13.0 added |
+| v1.13.2 | 2026-12-25 | *next* | README pictures redrawn for Ink & Paper (interface, moods, glove, Games Room, Discord avatar); interface section and folder layout brought up to date |
+| v1.13.1 | 2026-12-24 | `5fba759` | Commit hashes for v1.12.0 and v1.13.0; tags v1.11.0 to v1.13.0 added |
 | **v1.13.0** | 2026-12-24 | `2d1fab9` | **Sebas's glove**: *"click Save"* finds it on the screen (Gemini), points a pen-and-ink glove at it and clicks only after your yes (voice, or the card's buttons); *"where is ..."* points without clicking; *"scroll down"*. **Wider keyboard**: formatting, tabs, window snapping, media keys; still nothing that closes, locks, deletes or opens a system menu. Fix: bringing a window to the front no longer taps Alt |
 | **v1.12.0** | 2026-12-24 | `86b61ad` | **Ink & Paper**: the whole interface redrawn as a sketchbook, and an animated pen-and-ink portrait of Sebas |
 | v1.11.2 | 2026-11-22 | `c2617a8` | **VERSIONS.md**: every version with what it added in a few bullets |

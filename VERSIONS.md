@@ -2,11 +2,15 @@
 
 Every version of Sebas, newest first. **v1.N.0** adds features; **v1.N.x** is documentation, fixes and small changes. Full details are in the [README](README.md#️-version-history) and [FEATURES.md](FEATURES.md).
 
-**Current version: v1.13.1**
+**Current version: v1.13.2**
 
 ---
 
-### v1.13.1 · 2026-12-24
+### v1.13.2 · 2026-12-25
+- README pictures redrawn in the Ink & Paper style: the interface, Sebas's five moods, the glove asking before a click, the Games Room, and the Discord bot picture.
+- Interface section now covers the "A word, sir" cards, Pomodoro and Calls panels and the Games Room; folder layout lists `ink.css`, `butler.js`, `mouse.py`, `sebas_cursor.py`.
+
+### v1.13.1 · 2026-12-24 · `5fba759`
 - Commit hashes for v1.12.0 and v1.13.0; git tags v1.11.0 to v1.13.0 added.
 
 ### v1.13.0 · 2026-12-24 · `2d1fab9`
